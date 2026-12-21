@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react'
 import {
   Bar,
   BarChart,
@@ -10,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { formatMoney } from './data'
+import { formatMoney } from '../data'
 
 interface MonthTrend {
   label: string
@@ -18,8 +19,14 @@ interface MonthTrend {
   expenses: number
 }
 
+interface CategoryTotal {
+  category: string
+  mainCategory: string
+  amount: number
+}
+
 interface DashboardChartsProps {
-  categoryTotals: [string, number][]
+  categoryTotals: CategoryTotal[]
   totalExpenses: number
   trends: MonthTrend[]
 }
@@ -40,23 +47,57 @@ export default function DashboardCharts({
   totalExpenses,
   trends,
 }: DashboardChartsProps) {
+  const [selectedMainCategory, setSelectedMainCategory] = useState<string | null>(null)
+  const mainCategoryTotals = useMemo(() => {
+    const totals = new Map<string, number>()
+    for (const total of categoryTotals) {
+      totals.set(total.mainCategory, (totals.get(total.mainCategory) ?? 0) + total.amount)
+    }
+    return [...totals.entries()]
+      .map(([category, amount]) => ({ category, mainCategory: category, amount }))
+      .sort((first, second) => second.amount - first.amount)
+  }, [categoryTotals])
+  const chartData = selectedMainCategory
+    ? categoryTotals.filter((total) => total.mainCategory === selectedMainCategory)
+    : mainCategoryTotals
+  const chartTotal = selectedMainCategory
+    ? mainCategoryTotals.find((total) => total.mainCategory === selectedMainCategory)?.amount ?? 0
+    : totalExpenses
+
   return (
     <section className="charts-grid" aria-label="גרפים וניתוח">
       <article className="panel chart-panel category-panel">
         <div className="panel-heading">
           <div>
             <h2>לאן הכסף הולך?</h2>
-            <p>פילוח הוצאות לפי קטגוריה</p>
+            <p>
+              {selectedMainCategory
+                ? `פירוט הוצאות: ${selectedMainCategory}`
+                : 'פילוח הוצאות לפי קטגוריה ראשית · לחצו לפירוט'}
+            </p>
           </div>
+          {selectedMainCategory && (
+            <button
+              className="text-button chart-back-button"
+              type="button"
+              onClick={() => setSelectedMainCategory(null)}
+            >
+              לכל הקטגוריות
+            </button>
+          )}
           <span className="panel-icon"><FilterIcon /></span>
         </div>
-        {categoryTotals.length ? (
+        {chartData.length ? (
           <div className="donut-content">
-            <div className="donut-chart" role="img" aria-label="התפלגות ההוצאות החודשית לפי קטגוריות">
+            <div
+              className="donut-chart"
+              role="group"
+              aria-label={`התפלגות ההוצאות החודשית ${selectedMainCategory ? `בקטגוריה ${selectedMainCategory}` : 'לפי קטגוריה ראשית'}`}
+            >
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
-                    data={categoryTotals.map(([category, amount]) => ({ category, amount }))}
+                    data={chartData}
                     dataKey="amount"
                     nameKey="category"
                     cx="50%"
@@ -67,9 +108,19 @@ export default function DashboardCharts({
                     startAngle={90}
                     endAngle={-270}
                     stroke="none"
+                    onClick={(_entry, index) => {
+                      const clickedCategory = chartData[index]
+                      if (!selectedMainCategory && clickedCategory) {
+                        setSelectedMainCategory(clickedCategory.mainCategory)
+                      }
+                    }}
                   >
-                    {categoryTotals.map(([category], index) => (
-                      <Cell key={category} fill={chartColors[index % chartColors.length]} />
+                    {chartData.map((total, index) => (
+                      <Cell
+                        key={total.category}
+                        fill={chartColors[index % chartColors.length]}
+                        cursor={selectedMainCategory ? 'default' : 'pointer'}
+                      />
                     ))}
                   </Pie>
                   <Tooltip
@@ -79,22 +130,37 @@ export default function DashboardCharts({
                 </PieChart>
               </ResponsiveContainer>
               <div className="donut-center">
-                <span>סה״כ הוצאות</span>
-                <strong>{formatMoney(totalExpenses, true)}</strong>
+                <span>{selectedMainCategory ? 'סה״כ בקטגוריה' : 'סה״כ הוצאות'}</span>
+                <strong>{formatMoney(chartTotal, true)}</strong>
               </div>
             </div>
             <div className="category-legend">
-              {categoryTotals.slice(0, 5).map(([category, amount], index) => (
-                <div className="legend-row" key={category}>
-                  <span className="legend-name">
-                    <i style={{ backgroundColor: chartColors[index % chartColors.length] }} />
-                    {category}
-                  </span>
-                  <span className="legend-amount">{formatMoney(amount, true)}</span>
-                </div>
-              ))}
-              {categoryTotals.length > 5 && (
-                <p className="legend-more">ועוד {categoryTotals.length - 5} קטגוריות</p>
+              {chartData.slice(0, 5).map((total, index) => {
+                const content = (
+                  <>
+                    <span className="legend-name">
+                      <i style={{ backgroundColor: chartColors[index % chartColors.length] }} />
+                      {total.category}
+                    </span>
+                    <span className="legend-amount">{formatMoney(total.amount, true)}</span>
+                  </>
+                )
+                return selectedMainCategory ? (
+                  <div className="legend-row" key={total.category}>{content}</div>
+                ) : (
+                  <button
+                    className="legend-row legend-button"
+                    key={total.category}
+                    type="button"
+                    onClick={() => setSelectedMainCategory(total.mainCategory)}
+                    aria-label={`פירוט הוצאות בקטגוריית ${total.category}`}
+                  >
+                    {content}
+                  </button>
+                )
+              })}
+              {chartData.length > 5 && (
+                <p className="legend-more">ועוד {chartData.length - 5} קטגוריות</p>
               )}
             </div>
           </div>

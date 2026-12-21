@@ -462,6 +462,31 @@ p {
   font-size: 11px;
 }
 
+.legend-button {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+
+.legend-button:hover .legend-name {
+  color: var(--ink);
+}
+
+.legend-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.chart-back-button {
+  align-self: center;
+  white-space: nowrap;
+}
+
 .legend-name {
   min-width: 0;
   gap: 7px;

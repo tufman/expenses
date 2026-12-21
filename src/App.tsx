@@ -19,12 +19,13 @@ import {
   monthKey,
   monthLabel,
   shiftMonth,
+  transactionCategoryKey,
   transactionCategoryLabel,
   validateAppData,
 } from './data'
 import type { AppData, DisplayTransaction, Transaction, TransactionType } from './types'
 
-const DashboardCharts = lazy(() => import('./Charts'))
+const DashboardCharts = lazy(() => import('./components/DashboardCharts'))
 
 function makeId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `entry-${Date.now()}-${Math.random().toString(36).slice(2)}`
@@ -90,14 +91,23 @@ function App() {
     ...new Set([...DEFAULT_CATEGORIES.income, ...data.customCategories.income]),
   ]
   const categoryTotals = useMemo(() => {
-    const totals = new Map<string, number>()
+    const totals = new Map<string, { category: string; mainCategory: string; amount: number }>()
     for (const transaction of monthTransactions) {
       if (transaction.type === 'expense') {
-        const label = transactionCategoryLabel(transaction)
-        totals.set(label, (totals.get(label) ?? 0) + transaction.amount)
+        const key = transactionCategoryKey(transaction)
+        const total = totals.get(key)
+        if (total) {
+          total.amount += transaction.amount
+        } else {
+          totals.set(key, {
+            category: transactionCategoryLabel(transaction),
+            mainCategory: transaction.mainCategory ?? transaction.category,
+            amount: transaction.amount,
+          })
+        }
       }
     }
-    return [...totals.entries()].sort((first, second) => second[1] - first[1])
+    return [...totals.values()].sort((first, second) => second.amount - first.amount)
   }, [monthTransactions])
   const trends = useMemo(
     () =>
@@ -413,7 +423,12 @@ function App() {
             </section>
           }
         >
-          <DashboardCharts categoryTotals={categoryTotals} totalExpenses={totalExpenses} trends={trends} />
+          <DashboardCharts
+            key={monthKey(selectedMonth)}
+            categoryTotals={categoryTotals}
+            totalExpenses={totalExpenses}
+            trends={trends}
+          />
         </Suspense>
 
         <BudgetPanel
