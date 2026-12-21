@@ -901,6 +901,24 @@ p {
   white-space: nowrap;
 }
 
+.transaction-group-row th {
+  height: 37px;
+  padding: 0 15px 0 21px;
+  border-top: 1px solid var(--border);
+  color: var(--ink);
+  background: var(--surface-muted);
+  font-size: 11px;
+  font-weight: 650;
+  text-align: right;
+}
+
+.transaction-group-row th small {
+  margin-right: 9px;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 500;
+}
+
 .transaction-description {
   display: flex;
   align-items: center;
@@ -1461,7 +1479,7 @@ p {
   }
 
   .sort-select {
-    flex: 1.35;
+    min-width: 0;
   }
 
   .transaction-table {
@@ -1578,13 +1596,17 @@ p {
 
   .filters-row {
     padding: 10px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .search-field {
-    min-width: 100%;
+    min-width: 0;
+    grid-column: 1 / -1;
   }
 
   .filter-select {
+    width: 100%;
     gap: 4px;
   }
 

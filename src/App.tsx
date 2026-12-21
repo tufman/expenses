@@ -21,7 +21,7 @@ import {
   transactionCategoryLabel,
   validateAppData,
 } from './data'
-import type { AppData, CategoryOption, DisplayTransaction, Transaction, TransactionType } from './types'
+import type { AppData, DisplayTransaction, Transaction, TransactionType } from './types'
 
 const DashboardCharts = lazy(() => import('./Charts'))
 
@@ -85,11 +85,8 @@ function App() {
     ]),
   ]
   const expenseCategoryOptions = getExpenseCategoryOptions(expenseCategoryGroups, legacyExpenseCategories)
-  const incomeCategoryOptions: CategoryOption[] = [
+  const incomeCategories = [
     ...new Set([...DEFAULT_CATEGORIES.income, ...data.customCategories.income]),
-  ].map((category) => ({ value: category, label: category }))
-  const allCategories = [
-    ...new Map([...expenseCategoryOptions, ...incomeCategoryOptions].map((option) => [option.value, option])).values(),
   ]
   const categoryTotals = useMemo(() => {
     const totals = new Map<string, number>()
@@ -419,7 +416,9 @@ function App() {
         <TransactionsPanel
           transactions={monthTransactions}
           allTransactions={data.transactions}
-          categories={allCategories}
+          expenseCategories={expenseCategoryGroups}
+          legacyExpenseCategories={legacyExpenseCategories}
+          incomeCategories={incomeCategories}
           selectedMonth={selectedMonth}
           onCreate={openNewTransaction}
           onEdit={openEditTransaction}
