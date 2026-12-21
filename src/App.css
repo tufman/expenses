@@ -1,0 +1,27 @@
+.welcome {
+  max-width: 38rem;
+  padding: 3rem 1.5rem;
+  text-align: center;
+}
+
+.eyebrow {
+  margin-bottom: 0.75rem;
+  color: #64748b;
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.welcome h1 {
+  margin: 0;
+  color: #0f172a;
+  font-size: clamp(2.5rem, 8vw, 4rem);
+  letter-spacing: -0.05em;
+}
+
+.welcome h1 + p {
+  margin-top: 1rem;
+  color: #475569;
+  font-size: 1.125rem;
+}
