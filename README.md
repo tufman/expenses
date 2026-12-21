@@ -1,6 +1,6 @@
-# Expenses
+# התקציב שלנו
 
-A simple React starter for an expense tracker, built with Vite.
+אפליקציית תקציב ביתי בעברית ובכיווניות RTL, הבנויה עם React, TypeScript ו-Vite. הנתונים נשמרים מקומית בדפדפן ואינם נשלחים לשרת.
 
 ## Getting started
 
@@ -9,9 +9,18 @@ npm install
 npm run dev
 ```
 
+## Features
+
+- מעקב חודשי אחר הכנסות, הוצאות ויתרה, כולל תנועות חוזרות.
+- חיפוש, סינון, מיון וקטגוריות מותאמות אישית.
+- תרשימי הוצאות והשוואת מגמות, יחד עם יעדי תקציב חודשיים.
+- שמירה אוטומטית בדפדפן, גיבוי ושחזור JSON וייצוא CSV.
+- מצב בהיר/כהה ונתוני דוגמה שניתן לנקות או לטעון מחדש.
+
 ## Checks
 
 ```sh
+npm run check
 npm run lint
 npm run build
 ```
