@@ -9,6 +9,7 @@ import TransactionsPanel from './components/TransactionsPanel'
 import {
   DEFAULT_CATEGORIES,
   STORAGE_KEY,
+  applyRecurringEdit,
   createSampleData,
   downloadFile,
   getMonthTransactions,
@@ -42,6 +43,7 @@ function App() {
   })
   const [showForm, setShowForm] = useState(false)
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null)
+  const [editingOccurrenceDate, setEditingOccurrenceDate] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(initial.error)
   const [noticeKind, setNoticeKind] = useState<'error' | 'success'>('error')
   const importInput = useRef<HTMLInputElement>(null)
@@ -131,25 +133,36 @@ function App() {
 
   function openNewTransaction() {
     setEditingTransaction(null)
+    setEditingOccurrenceDate(null)
     setShowForm(true)
   }
 
   function openEditTransaction(transaction: DisplayTransaction) {
     const storedTransaction = data.transactions.find((entry) => entry.id === transaction.id)
     if (!storedTransaction) return
-    setEditingTransaction({
-      ...storedTransaction,
-      date: storedTransaction.recurring ? storedTransaction.date : transaction.date,
-    })
+    setEditingTransaction(storedTransaction)
+    setEditingOccurrenceDate(transaction.date)
     setShowForm(true)
   }
 
   function saveTransaction(values: Omit<Transaction, 'id'>) {
+    if (editingTransaction?.recurring && values.date.slice(0, 7) !== monthKey(selectedMonth)) {
+      announce('התאריך של תנועה חוזרת צריך להיות בחודש הנבחר.', 'error')
+      return
+    }
     const transaction = { ...values, id: editingTransaction?.id ?? makeId() }
     updateData((current) => ({
       ...current,
       transactions: editingTransaction
-        ? current.transactions.map((entry) => (entry.id === editingTransaction.id ? transaction : entry))
+        ? editingTransaction.recurring
+          ? applyRecurringEdit(
+              current.transactions,
+              editingTransaction,
+              values,
+              selectedMonth,
+              `${editingTransaction.id.startsWith('sample-') ? 'sample-' : ''}${makeId()}`,
+            )
+          : current.transactions.map((entry) => (entry.id === editingTransaction.id ? transaction : entry))
         : [transaction, ...current.transactions],
     }))
     setShowForm(false)
@@ -394,6 +407,7 @@ function App() {
         <TransactionModal
           key={editingTransaction?.id ?? 'new'}
           transaction={editingTransaction}
+          occurrenceDate={editingOccurrenceDate}
           categories={data.customCategories}
           onClose={() => setShowForm(false)}
           onSave={saveTransaction}

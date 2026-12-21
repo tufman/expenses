@@ -8,6 +8,7 @@ export interface Transaction {
   date: string
   description: string
   recurring: boolean
+  endMonth?: string | null
 }
 
 export interface Budget {

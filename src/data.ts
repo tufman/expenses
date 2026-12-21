@@ -52,6 +52,7 @@ export function formatDate(date: string): string {
 export function createSampleData(today = new Date()): AppData {
   const transactions: Transaction[] = []
   const currentMonth = new Date(today.getFullYear(), today.getMonth(), 1)
+  const expensesMonth = currentMonth
   const addSample = (
     id: string,
     offset: number,
@@ -75,42 +76,29 @@ export function createSampleData(today = new Date()): AppData {
     })
   }
 
-  addSample('salary', -5, 1, 'income', 14500, 'משכורת', 'משכורת חודשית', true)
-  addSample('rent', -5, 5, 'expense', 5200, 'דיור', 'שכר דירה', true)
-
-  const monthlyExamples = [
-    { food: 1850, transport: 520, bills: 760, health: 240, leisure: 680, freelance: 1800 },
-    { food: 2140, transport: 440, bills: 690, health: 0, leisure: 530, freelance: 2200 },
-    { food: 1960, transport: 610, bills: 820, health: 310, leisure: 840, freelance: 1500 },
-    { food: 2050, transport: 480, bills: 730, health: 190, leisure: 620, freelance: 2600 },
-    { food: 2280, transport: 550, bills: 780, health: 0, leisure: 910, freelance: 2100 },
-    { food: 1890, transport: 470, bills: 710, health: 260, leisure: 570, freelance: 1900 },
-  ]
-  monthlyExamples.forEach((entry, index) => {
-    const offset = index - 5
-    addSample(`food-${index}`, offset, 8, 'expense', entry.food, 'מזון וסופר', 'קניות שבועיות')
-    addSample(`transport-${index}`, offset, 12, 'expense', entry.transport, 'תחבורה', 'דלק ותחבורה ציבורית')
-    addSample(`bills-${index}`, offset, 18, 'expense', entry.bills, 'חשבונות', 'חשבונות חודשיים')
-    if (entry.health > 0) {
-      addSample(`health-${index}`, offset, 21, 'expense', entry.health, 'בריאות', 'בית מרקחת')
-    }
-    addSample(`leisure-${index}`, offset, 25, 'expense', entry.leisure, 'פנאי', 'בילוי משפחתי')
-    addSample(`freelance-${index}`, offset, 15, 'income', entry.freelance, 'פרילנס', 'פרויקט צד')
-  })
+  addSample('income-shai', 0, 1, 'income', 20000, 'משכורת', 'משכורת שי', true)
+  addSample('income-maya', 0, 5, 'income', 13000, 'משכורת', 'משכורת מיה', true)
+  addSample('income-child-benefit', 0, 10, 'income', 276, 'אחר', 'קצבת ילדים', true)
+  addSample('income-parents', 0, 15, 'income', 450, 'אחר', 'אמא ואבא עבור ילדים', true)
+  addSample('kibbutz-payment', 0, 1, 'expense', 1935, 'דיור', 'תשלום לקיבוץ - הוצאה חודשית קבועה')
+  addSample('food-shopping', 0, 1, 'expense', 7000, 'מזון וסופר', 'קניות אוכל - הוצאה חודשית קבועה')
+  addSample('fuel', 0, 1, 'expense', 200, 'תחבורה', 'דלק - הוצאה חודשית לא קבועה')
+  addSample('clothing', 0, 1, 'expense', 150, 'ביגוד', 'ביגוד - הוצאה חודשית לא קבועה')
 
   return {
     ...EMPTY_DATA,
     transactions,
+    customCategories: { income: [], expense: ['ביגוד'] },
     budgets: [
       {
         id: 'sample-budget-monthly',
-        month: monthKey(currentMonth),
+        month: monthKey(expensesMonth),
         category: null,
         limit: 11500 * 100,
       },
       {
         id: 'sample-budget-food',
-        month: monthKey(currentMonth),
+        month: monthKey(expensesMonth),
         category: 'מזון וסופר',
         limit: 2500 * 100,
       },
@@ -127,9 +115,10 @@ export function getMonthTransactions(transactions: Transaction[], month: Date): 
     const [year, monthNumber, day] = transaction.date.split('-').map(Number)
     const sourceDate = new Date(year, monthNumber - 1, day)
     const sourceMonth = monthKey(sourceDate)
-    if (sourceMonth === selectedKey) {
+    const isInRange = !transaction.endMonth || selectedKey <= transaction.endMonth
+    if (sourceMonth === selectedKey && isInRange) {
       result.push({ ...transaction, occurrenceMonth: selectedKey })
-    } else if (transaction.recurring && sourceMonth < selectedKey) {
+    } else if (transaction.recurring && sourceMonth < selectedKey && isInRange) {
       const occurrenceDate = localDateString(
         new Date(month.getFullYear(), month.getMonth(), Math.min(day, lastDay)),
       )
@@ -137,6 +126,28 @@ export function getMonthTransactions(transactions: Transaction[], month: Date): 
     }
   }
   return result
+}
+
+export function applyRecurringEdit(
+  transactions: Transaction[],
+  previous: Transaction,
+  values: Omit<Transaction, 'id'>,
+  month: Date,
+  nextId: string,
+): Transaction[] {
+  const selectedMonth = monthKey(month)
+  const startMonth = previous.date.slice(0, 7)
+  if (!previous.recurring || selectedMonth <= startMonth) {
+    const updated = { ...previous, ...values, id: previous.id }
+    return transactions.map((transaction) => transaction.id === previous.id ? updated : transaction)
+  }
+
+  const previousMonth = monthKey(shiftMonth(month, -1))
+  const previousSegment = { ...previous, endMonth: previousMonth }
+  const nextSegment: Transaction = { ...values, id: nextId }
+  return transactions
+    .map((transaction) => transaction.id === previous.id ? previousSegment : transaction)
+    .concat(nextSegment)
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -148,6 +159,16 @@ function isValidDate(value: string): boolean {
   const [year, month, day] = value.split('-').map(Number)
   const date = new Date(year, month - 1, day)
   return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+}
+
+function isValidEndMonth(value: Record<string, unknown>): boolean {
+  if (value.endMonth === undefined || value.endMonth === null) return true
+  return (
+    typeof value.endMonth === 'string' &&
+    /^\d{4}-(0[1-9]|1[0-2])$/.test(value.endMonth) &&
+    typeof value.date === 'string' &&
+    value.endMonth >= value.date.slice(0, 7)
+  )
 }
 
 function isTransaction(value: unknown): value is Transaction {
@@ -162,7 +183,8 @@ function isTransaction(value: unknown): value is Transaction {
     typeof value.date === 'string' &&
     isValidDate(value.date) &&
     typeof value.description === 'string' &&
-    typeof value.recurring === 'boolean'
+    typeof value.recurring === 'boolean' &&
+    isValidEndMonth(value)
   )
 }
 

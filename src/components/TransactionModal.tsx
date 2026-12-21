@@ -15,6 +15,7 @@ interface TransactionForm {
 
 interface TransactionModalProps {
   transaction: Transaction | null
+  occurrenceDate: string | null
   categories: Record<TransactionType, string[]>
   onClose: () => void
   onSave: (transaction: Omit<Transaction, 'id'>) => void
@@ -33,13 +34,13 @@ function emptyForm(type: TransactionType = 'expense'): TransactionForm {
   }
 }
 
-function initialForm(transaction: Transaction | null): TransactionForm {
+function initialForm(transaction: Transaction | null, occurrenceDate: string | null): TransactionForm {
   if (!transaction) return emptyForm()
   return {
     type: transaction.type,
     amount: (transaction.amount / 100).toFixed(2),
     category: transaction.category,
-    date: transaction.date,
+    date: occurrenceDate ?? transaction.date,
     description: transaction.description,
     recurring: transaction.recurring,
   }
@@ -47,13 +48,14 @@ function initialForm(transaction: Transaction | null): TransactionForm {
 
 export default function TransactionModal({
   transaction,
+  occurrenceDate,
   categories,
   onClose,
   onSave,
   onAddCategory,
   onError,
 }: TransactionModalProps) {
-  const [form, setForm] = useState(() => initialForm(transaction))
+  const [form, setForm] = useState(() => initialForm(transaction, occurrenceDate))
   const [categoryDraft, setCategoryDraft] = useState('')
   const [showCategoryInput, setShowCategoryInput] = useState(false)
   const isEditing = transaction !== null
@@ -192,7 +194,7 @@ export default function TransactionModal({
             </span>
           </label>
           {isEditing && form.recurring && (
-            <p className="recurring-note">שינוי התנועה החוזרת יעדכן גם את ההופעות שלה בחודשים אחרים.</p>
+            <p className="recurring-note">השינוי יחול מהחודש הנבחר והלאה; חודשים קודמים יישארו ללא שינוי.</p>
           )}
           <div className="modal-actions">
             <button className="button button-primary modal-submit" type="submit">
