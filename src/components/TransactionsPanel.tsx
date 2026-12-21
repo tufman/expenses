@@ -1,6 +1,15 @@
 import { useMemo, useState } from 'react'
-import type { DisplayTransaction, Transaction, TransactionType } from '../types'
-import { downloadFile, formatDate, formatMoney, monthKey, monthLabel, transactionsToCsv } from '../data'
+import type { CategoryOption, DisplayTransaction, Transaction, TransactionType } from '../types'
+import {
+  downloadFile,
+  formatDate,
+  formatMoney,
+  monthKey,
+  monthLabel,
+  transactionCategoryKey,
+  transactionCategoryLabel,
+  transactionsToCsv,
+} from '../data'
 import { ExpenseSymbol, Icon, IncomeSymbol, ReceiptSymbol } from './Icons'
 
 type SortOrder = 'date-desc' | 'date-asc' | 'amount-desc' | 'amount-asc'
@@ -8,7 +17,7 @@ type SortOrder = 'date-desc' | 'date-asc' | 'amount-desc' | 'amount-asc'
 interface TransactionsPanelProps {
   transactions: DisplayTransaction[]
   allTransactions: Transaction[]
-  categories: string[]
+  categories: CategoryOption[]
   selectedMonth: Date
   onCreate: () => void
   onEdit: (transaction: DisplayTransaction) => void
@@ -36,12 +45,13 @@ export default function TransactionsPanel({
   const visibleTransactions = useMemo(() => {
     const filtered = transactions.filter((transaction) => {
       const matchesType = filterType === 'all' || transaction.type === filterType
-      const matchesCategory = filterCategory === 'all' || transaction.category === filterCategory
+      const categoryLabel = transactionCategoryLabel(transaction)
+      const matchesCategory = filterCategory === 'all' || transactionCategoryKey(transaction) === filterCategory
       const query = searchText.trim().toLocaleLowerCase('he')
       const matchesSearch =
         !query ||
         transaction.description.toLocaleLowerCase('he').includes(query) ||
-        transaction.category.toLocaleLowerCase('he').includes(query)
+        categoryLabel.toLocaleLowerCase('he').includes(query)
       return matchesType && matchesCategory && matchesSearch
     })
     return filtered.sort((first, second) => {
@@ -136,7 +146,7 @@ export default function TransactionsPanel({
             aria-label="סינון לפי קטגוריה"
           >
             <option value="all">כל הקטגוריות</option>
-            {categories.map((category) => <option value={category} key={category}>{category}</option>)}
+            {categories.map((category) => <option value={category.value} key={category.value}>{category.label}</option>)}
           </select>
           <Icon name="chevron-down" size={15} />
         </label>
@@ -215,12 +225,21 @@ function TransactionRow({
             {transaction.type === 'income' ? <IncomeSymbol /> : <ExpenseSymbol />}
           </span>
           <div>
-            <strong>{transaction.description || transaction.category}</strong>
+            <strong>{transaction.description || transactionCategoryLabel(transaction)}</strong>
             {transaction.recurring && <small className="recurring-label">חודשי</small>}
           </div>
         </div>
       </td>
-      <td><span className="category-pill">{transaction.category}</span></td>
+      <td>
+        <div className="transaction-category-cell">
+          <span className="category-pill">{transactionCategoryLabel(transaction)}</span>
+          {transaction.paymentMethod && (
+            <small className="payment-method-label">
+              {transaction.paymentMethod === 'cash' ? 'מזומן' : 'אשראי'}
+            </small>
+          )}
+        </div>
+      </td>
       <td className="transaction-date">{formatDate(transaction.date)}</td>
       <td>
         <span className={`type-label ${transaction.type}`}>

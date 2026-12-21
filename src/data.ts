@@ -1,16 +1,87 @@
-import type { AppData, Budget, DisplayTransaction, Transaction, TransactionType } from './types'
+import type {
+  AppData,
+  Budget,
+  CategoryOption,
+  DisplayTransaction,
+  ExpenseCategoryGroup,
+  Transaction,
+  TransactionType,
+} from './types'
 
 export const STORAGE_KEY = 'bayit-budget-data-v1'
 
 export const DEFAULT_CATEGORIES: Record<TransactionType, string[]> = {
-  expense: ['דיור', 'מזון וסופר', 'תחבורה', 'חשבונות', 'בריאות', 'פנאי', 'שונות'],
+  expense: [],
   income: ['משכורת', 'פרילנס', 'מתנות', 'אחר'],
 }
+
+export const DEFAULT_EXPENSE_CATEGORIES: ExpenseCategoryGroup[] = [
+  { name: 'קבועות', subcategories: ['קיבוץ חודשי', 'קניות אוכל', 'אורי ואביה - ירקון'] },
+  {
+    name: 'חסכון ילדים',
+    subcategories: [
+      'הראל גמל להשקעה מיה ושי',
+      'הראל חיסכון יונתן',
+      'הראל חיסכון אורי',
+      'הראל חיסכון אביתר',
+    ],
+  },
+  { name: 'סלולארי', subcategories: ['תוכניות מיה וילדים'] },
+]
 
 export const EMPTY_DATA: AppData = {
   transactions: [],
   customCategories: { income: [], expense: [] },
+  customExpenseCategories: [],
   budgets: [],
+}
+
+export function getExpenseCategoryGroups(custom: ExpenseCategoryGroup[]): ExpenseCategoryGroup[] {
+  const groups = new Map<string, string[]>()
+  for (const group of [...DEFAULT_EXPENSE_CATEGORIES, ...custom]) {
+    const subcategories = groups.get(group.name) ?? []
+    for (const subcategory of group.subcategories) {
+      if (!subcategories.includes(subcategory)) subcategories.push(subcategory)
+    }
+    groups.set(group.name, subcategories)
+  }
+  return [...groups.entries()].map(([name, subcategories]) => ({ name, subcategories }))
+}
+
+export function expenseCategoryKey(mainCategory: string, subcategory: string): string {
+  return JSON.stringify([mainCategory, subcategory])
+}
+
+export function transactionCategoryKey(transaction: Transaction): string {
+  return transaction.mainCategory && transaction.subcategory
+    ? expenseCategoryKey(transaction.mainCategory, transaction.subcategory)
+    : transaction.category
+}
+
+export function transactionCategoryLabel(transaction: Transaction): string {
+  return transaction.mainCategory && transaction.subcategory
+    ? `${transaction.mainCategory} · ${transaction.subcategory}`
+    : transaction.category
+}
+
+export function getExpenseCategoryOptions(
+  groups: ExpenseCategoryGroup[],
+  legacyCategories: string[] = [],
+): CategoryOption[] {
+  const options = groups.flatMap((group) =>
+    group.subcategories.map((subcategory) => ({
+      value: expenseCategoryKey(group.name, subcategory),
+      label: `${group.name} · ${subcategory}`,
+    })),
+  )
+  const knownValues = new Set(options.map((option) => option.value))
+  for (const category of legacyCategories) {
+    if (!knownValues.has(category)) {
+      options.push({ value: category, label: category })
+      knownValues.add(category)
+    }
+  }
+  return options
 }
 
 export function localDateString(date: Date): string {
@@ -62,10 +133,10 @@ export function createSampleData(today = new Date()): AppData {
     category: string,
     description: string,
     recurring = false,
-  ) => {
+  ): Transaction => {
     const targetMonth = shiftMonth(currentMonth, offset)
     const lastDay = new Date(targetMonth.getFullYear(), targetMonth.getMonth() + 1, 0).getDate()
-    transactions.push({
+    const transaction: Transaction = {
       id: `sample-${id}`,
       type,
       amount: amount * 100,
@@ -73,22 +144,42 @@ export function createSampleData(today = new Date()): AppData {
       date: localDateString(new Date(targetMonth.getFullYear(), targetMonth.getMonth(), Math.min(day, lastDay))),
       description,
       recurring,
-    })
+    }
+    transactions.push(transaction)
+    return transaction
   }
 
   addSample('income-shai', 0, 1, 'income', 20000, 'משכורת', 'משכורת שי', true)
   addSample('income-maya', 0, 5, 'income', 13000, 'משכורת', 'משכורת מיה', true)
   addSample('income-child-benefit', 0, 10, 'income', 276, 'אחר', 'קצבת ילדים', true)
   addSample('income-parents', 0, 15, 'income', 450, 'אחר', 'אמא ואבא עבור ילדים', true)
-  addSample('kibbutz-payment', 0, 1, 'expense', 1935, 'דיור', 'תשלום לקיבוץ - הוצאה חודשית קבועה')
-  addSample('food-shopping', 0, 1, 'expense', 7000, 'מזון וסופר', 'קניות אוכל - הוצאה חודשית קבועה')
-  addSample('fuel', 0, 1, 'expense', 200, 'תחבורה', 'דלק - הוצאה חודשית לא קבועה')
-  addSample('clothing', 0, 1, 'expense', 150, 'ביגוד', 'ביגוד - הוצאה חודשית לא קבועה')
+  const kibbutzPayment = addSample(
+    'kibbutz-payment',
+    0,
+    1,
+    'expense',
+    1935,
+    'קיבוץ חודשי',
+    'תשלום לקיבוץ - הוצאה חודשית קבועה',
+  )
+  kibbutzPayment.mainCategory = 'קבועות'
+  kibbutzPayment.subcategory = 'קיבוץ חודשי'
+  const foodShopping = addSample(
+    'food-shopping',
+    0,
+    1,
+    'expense',
+    7000,
+    'קניות אוכל',
+    'קניות אוכל - הוצאה חודשית קבועה',
+  )
+  foodShopping.mainCategory = 'קבועות'
+  foodShopping.subcategory = 'קניות אוכל'
 
   return {
     ...EMPTY_DATA,
     transactions,
-    customCategories: { income: [], expense: ['ביגוד'] },
+    customCategories: { income: [], expense: [] },
     budgets: [
       {
         id: 'sample-budget-monthly',
@@ -99,7 +190,7 @@ export function createSampleData(today = new Date()): AppData {
       {
         id: 'sample-budget-food',
         month: monthKey(expensesMonth),
-        category: 'מזון וסופר',
+        category: expenseCategoryKey('קבועות', 'קניות אוכל'),
         limit: 2500 * 100,
       },
     ],
@@ -172,6 +263,8 @@ function isValidEndMonth(value: Record<string, unknown>): boolean {
 }
 
 function isTransaction(value: unknown): value is Transaction {
+  const hasMainCategory = isRecord(value) && value.mainCategory !== undefined
+  const hasSubcategory = isRecord(value) && value.subcategory !== undefined
   return (
     isRecord(value) &&
     typeof value.id === 'string' &&
@@ -180,6 +273,16 @@ function isTransaction(value: unknown): value is Transaction {
     Number.isSafeInteger(value.amount) &&
     value.amount > 0 &&
     typeof value.category === 'string' &&
+    (value.paymentMethod === undefined ||
+      (value.type === 'expense' &&
+        (value.paymentMethod === 'cash' || value.paymentMethod === 'credit'))) &&
+    hasMainCategory === hasSubcategory &&
+    (!hasMainCategory || value.type === 'expense') &&
+    (!hasMainCategory ||
+      (typeof value.mainCategory === 'string' &&
+        value.mainCategory.length > 0 &&
+        typeof value.subcategory === 'string' &&
+        value.subcategory.length > 0)) &&
     typeof value.date === 'string' &&
     isValidDate(value.date) &&
     typeof value.description === 'string' &&
@@ -220,11 +323,26 @@ export function validateAppData(value: unknown): AppData {
   ) {
     throw new Error('קובץ הגיבוי מכיל קטגוריות לא תקינות.')
   }
+  const customExpenseCategories = value.customExpenseCategories ?? []
+  if (
+    !Array.isArray(customExpenseCategories) ||
+    !customExpenseCategories.every((group) =>
+      isRecord(group) &&
+      typeof group.name === 'string' &&
+      group.name.length > 0 &&
+      Array.isArray(group.subcategories) &&
+      group.subcategories.length > 0 &&
+      group.subcategories.every((subcategory) => typeof subcategory === 'string' && subcategory.length > 0),
+    )
+  ) {
+    throw new Error('קובץ הגיבוי מכיל קטגוריות הוצאות לא תקינות.')
+  }
 
   return {
     transactions: value.transactions,
     budgets: value.budgets,
     customCategories: { income, expense },
+    customExpenseCategories,
   }
 }
 
@@ -257,12 +375,13 @@ function csvCell(value: string): string {
 }
 
 export function transactionsToCsv(transactions: Transaction[]): string {
-  const header = ['תאריך', 'סוג', 'סכום בש"ח', 'קטגוריה', 'תיאור', 'חוזר מדי חודש']
+  const header = ['תאריך', 'סוג', 'סכום בש"ח', 'קטגוריה', 'אמצעי תשלום', 'תיאור', 'חוזר מדי חודש']
   const rows = transactions.map((transaction) => [
     transaction.date,
     transaction.type === 'income' ? 'הכנסה' : 'הוצאה',
     (transaction.amount / 100).toFixed(2),
-    transaction.category,
+    transactionCategoryLabel(transaction),
+    transaction.paymentMethod === 'cash' ? 'מזומן' : transaction.paymentMethod === 'credit' ? 'אשראי' : '',
     transaction.description,
     transaction.recurring ? 'כן' : 'לא',
   ])

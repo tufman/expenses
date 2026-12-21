@@ -1,10 +1,24 @@
 export type TransactionType = 'income' | 'expense'
+export type ExpensePaymentMethod = 'cash' | 'credit'
+
+export interface ExpenseCategoryGroup {
+  name: string
+  subcategories: string[]
+}
+
+export interface CategoryOption {
+  value: string
+  label: string
+}
 
 export interface Transaction {
   id: string
   type: TransactionType
   amount: number
   category: string
+  mainCategory?: string
+  subcategory?: string
+  paymentMethod?: ExpensePaymentMethod
   date: string
   description: string
   recurring: boolean
@@ -21,6 +35,7 @@ export interface Budget {
 export interface AppData {
   transactions: Transaction[]
   customCategories: Record<TransactionType, string[]>
+  customExpenseCategories: ExpenseCategoryGroup[]
   budgets: Budget[]
 }
 

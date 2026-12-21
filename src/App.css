@@ -558,6 +558,33 @@ p {
   margin-bottom: 18px;
 }
 
+.budget-panel-collapsed .budget-heading {
+  margin-bottom: 0;
+}
+
+.budget-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.budget-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted-strong);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.budget-toggle input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
 .budget-form {
   display: grid;
   grid-template-columns: minmax(150px, 1fr) minmax(180px, 1.1fr) auto;
@@ -920,6 +947,18 @@ p {
   font-size: 10px;
 }
 
+.transaction-category-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.payment-method-label {
+  color: var(--muted);
+  font-size: 9px;
+}
+
 .transaction-date {
   color: var(--muted) !important;
 }
@@ -1170,6 +1209,31 @@ p {
 
 .new-category-row input {
   flex: 1;
+}
+
+.expense-category-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 13px;
+}
+
+.expense-category-creator {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 10px;
+  margin: -7px 0 15px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--surface-muted);
+}
+
+.expense-category-creator .form-field {
+  margin: 0;
+}
+
+.expense-category-creator .button {
+  min-height: 39px;
 }
 
 .checkbox-field {
@@ -1546,5 +1610,14 @@ p {
   .form-grid {
     grid-template-columns: 1fr;
     gap: 0;
+  }
+
+  .expense-category-fields {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .expense-category-creator {
+    grid-template-columns: 1fr;
   }
 }

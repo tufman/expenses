@@ -12,14 +12,17 @@ import {
   applyRecurringEdit,
   createSampleData,
   downloadFile,
+  getExpenseCategoryGroups,
+  getExpenseCategoryOptions,
   getMonthTransactions,
   loadAppData,
   monthKey,
   monthLabel,
   shiftMonth,
+  transactionCategoryLabel,
   validateAppData,
 } from './data'
-import type { AppData, DisplayTransaction, Transaction, TransactionType } from './types'
+import type { AppData, CategoryOption, DisplayTransaction, Transaction, TransactionType } from './types'
 
 const DashboardCharts = lazy(() => import('./Charts'))
 
@@ -73,16 +76,28 @@ function App() {
   )
   const netBalance = totalIncome - totalExpenses
   const savingsRate = totalIncome > 0 ? (netBalance / totalIncome) * 100 : 0
-  const categoriesForType = (type: TransactionType) => [
-    ...DEFAULT_CATEGORIES[type],
-    ...data.customCategories[type],
+  const expenseCategoryGroups = getExpenseCategoryGroups(data.customExpenseCategories)
+  const legacyExpenseCategories = [
+    ...new Set([
+      ...data.customCategories.expense,
+      ...data.transactions
+        .filter((transaction) => transaction.type === 'expense' && !transaction.mainCategory)
+        .map((transaction) => transaction.category),
+    ]),
   ]
-  const allCategories = [...new Set([...categoriesForType('expense'), ...categoriesForType('income')])]
+  const expenseCategoryOptions = getExpenseCategoryOptions(expenseCategoryGroups, legacyExpenseCategories)
+  const incomeCategoryOptions: CategoryOption[] = [
+    ...new Set([...DEFAULT_CATEGORIES.income, ...data.customCategories.income]),
+  ].map((category) => ({ value: category, label: category }))
+  const allCategories = [
+    ...new Map([...expenseCategoryOptions, ...incomeCategoryOptions].map((option) => [option.value, option])).values(),
+  ]
   const categoryTotals = useMemo(() => {
     const totals = new Map<string, number>()
     for (const transaction of monthTransactions) {
       if (transaction.type === 'expense') {
-        totals.set(transaction.category, (totals.get(transaction.category) ?? 0) + transaction.amount)
+        const label = transactionCategoryLabel(transaction)
+        totals.set(label, (totals.get(label) ?? 0) + transaction.amount)
       }
     }
     return [...totals.entries()].sort((first, second) => second[1] - first[1])
@@ -181,6 +196,12 @@ function App() {
     announce('התנועה נמחקה.')
   }
 
+  function categoriesForType(type: TransactionType): string[] {
+    return type === 'income'
+      ? [...DEFAULT_CATEGORIES.income, ...data.customCategories.income]
+      : legacyExpenseCategories
+  }
+
   function addCustomCategory(type: TransactionType, rawName: string): boolean {
     const name = rawName.trim()
     if (!name) return false
@@ -197,6 +218,39 @@ function App() {
       },
     }))
     announce('הקטגוריה נוספה.')
+    return true
+  }
+
+  function addCustomExpenseCategory(rawMainCategory: string, rawSubcategory: string): boolean {
+    const mainCategory = rawMainCategory.trim()
+    const subcategory = rawSubcategory.trim()
+    if (!mainCategory || !subcategory) return false
+    const groups = getExpenseCategoryGroups(data.customExpenseCategories)
+    const existingGroup = groups.find(
+      (group) => group.name.toLocaleLowerCase('he') === mainCategory.toLocaleLowerCase('he'),
+    )
+    if (existingGroup?.subcategories.some(
+      (existing) => existing.toLocaleLowerCase('he') === subcategory.toLocaleLowerCase('he'),
+    )) {
+      announce('תת-הקטגוריה הזו כבר קיימת.', 'error')
+      return false
+    }
+    const canonicalMainCategory = existingGroup?.name ?? mainCategory
+
+    updateData((current) => {
+      const customGroup = current.customExpenseCategories.find((group) => group.name === canonicalMainCategory)
+      return {
+        ...current,
+        customExpenseCategories: customGroup
+          ? current.customExpenseCategories.map((group) =>
+              group.name === canonicalMainCategory
+                ? { ...group, subcategories: [...group.subcategories, subcategory] }
+                : group,
+            )
+          : [...current.customExpenseCategories, { name: canonicalMainCategory, subcategories: [subcategory] }],
+      }
+    })
+    announce('תת-הקטגוריה נוספה.')
     return true
   }
 
@@ -373,7 +427,7 @@ function App() {
         <BudgetPanel
           budgets={monthBudgets}
           transactions={monthTransactions}
-          categories={categoriesForType('expense')}
+          categories={expenseCategoryOptions}
           onSave={saveBudget}
           onRemove={removeBudget}
           onError={(message) => announce(message, 'error')}
@@ -409,9 +463,11 @@ function App() {
           transaction={editingTransaction}
           occurrenceDate={editingOccurrenceDate}
           categories={data.customCategories}
+          expenseCategories={expenseCategoryGroups}
           onClose={() => setShowForm(false)}
           onSave={saveTransaction}
           onAddCategory={addCustomCategory}
+          onAddExpenseCategory={addCustomExpenseCategory}
           onError={(message) => announce(message, 'error')}
         />
       )}
