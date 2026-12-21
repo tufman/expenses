@@ -120,83 +120,6 @@ export function formatDate(date: string): string {
   )
 }
 
-export function createSampleData(today = new Date()): AppData {
-  const transactions: Transaction[] = []
-  const currentMonth = new Date(today.getFullYear(), today.getMonth(), 1)
-  const expensesMonth = currentMonth
-  const addSample = (
-    id: string,
-    offset: number,
-    day: number,
-    type: TransactionType,
-    amount: number,
-    category: string,
-    description: string,
-    recurring = false,
-  ): Transaction => {
-    const targetMonth = shiftMonth(currentMonth, offset)
-    const lastDay = new Date(targetMonth.getFullYear(), targetMonth.getMonth() + 1, 0).getDate()
-    const transaction: Transaction = {
-      id: `sample-${id}`,
-      type,
-      amount: amount * 100,
-      category,
-      date: localDateString(new Date(targetMonth.getFullYear(), targetMonth.getMonth(), Math.min(day, lastDay))),
-      description,
-      recurring,
-    }
-    transactions.push(transaction)
-    return transaction
-  }
-
-  addSample('income-shai', 0, 1, 'income', 20000, 'משכורת', 'משכורת שי', true)
-  addSample('income-maya', 0, 5, 'income', 13000, 'משכורת', 'משכורת מיה', true)
-  addSample('income-child-benefit', 0, 10, 'income', 276, 'אחר', 'קצבת ילדים', true)
-  addSample('income-parents', 0, 15, 'income', 450, 'אחר', 'אמא ואבא עבור ילדים', true)
-  const kibbutzPayment = addSample(
-    'kibbutz-payment',
-    0,
-    1,
-    'expense',
-    1935,
-    'קיבוץ חודשי',
-    'תשלום לקיבוץ - הוצאה חודשית קבועה',
-  )
-  kibbutzPayment.mainCategory = 'קבועות'
-  kibbutzPayment.subcategory = 'קיבוץ חודשי'
-  const foodShopping = addSample(
-    'food-shopping',
-    0,
-    1,
-    'expense',
-    7000,
-    'קניות אוכל',
-    'קניות אוכל - הוצאה חודשית קבועה',
-  )
-  foodShopping.mainCategory = 'קבועות'
-  foodShopping.subcategory = 'קניות אוכל'
-
-  return {
-    ...EMPTY_DATA,
-    transactions,
-    customCategories: { income: [], expense: [] },
-    budgets: [
-      {
-        id: 'sample-budget-monthly',
-        month: monthKey(expensesMonth),
-        category: null,
-        limit: 11500 * 100,
-      },
-      {
-        id: 'sample-budget-food',
-        month: monthKey(expensesMonth),
-        category: expenseCategoryKey('קבועות', 'קניות אוכל'),
-        limit: 2500 * 100,
-      },
-    ],
-  }
-}
-
 export function getMonthTransactions(transactions: Transaction[], month: Date): DisplayTransaction[] {
   const selectedKey = monthKey(month)
   const lastDay = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
@@ -349,11 +272,11 @@ export function validateAppData(value: unknown): AppData {
 export function loadAppData(): { data: AppData; error: string | null } {
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
-    if (!saved) return { data: createSampleData(), error: null }
+    if (!saved) return { data: EMPTY_DATA, error: null }
     return { data: validateAppData(JSON.parse(saved)), error: null }
   } catch (error) {
     return {
-      data: createSampleData(),
+      data: EMPTY_DATA,
       error: error instanceof Error ? `לא ניתן לטעון נתונים שמורים: ${error.message}` : 'לא ניתן לטעון נתונים שמורים.',
     }
   }

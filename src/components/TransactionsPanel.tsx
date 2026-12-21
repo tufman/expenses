@@ -22,8 +22,6 @@ interface TransactionsPanelProps {
   onCreate: () => void
   onEdit: (transaction: DisplayTransaction) => void
   onDelete: (transaction: DisplayTransaction) => void
-  onClearSamples: () => void
-  onRestoreSamples: () => void
 }
 
 export default function TransactionsPanel({
@@ -34,8 +32,6 @@ export default function TransactionsPanel({
   onCreate,
   onEdit,
   onDelete,
-  onClearSamples,
-  onRestoreSamples,
 }: TransactionsPanelProps) {
   const [filterType, setFilterType] = useState<'all' | TransactionType>('all')
   const [filterCategory, setFilterCategory] = useState('all')
@@ -63,8 +59,6 @@ export default function TransactionsPanel({
       return sortBy === 'amount-desc' ? -order : order
     })
   }, [filterCategory, filterType, searchText, sortBy, transactions])
-
-  const hasSampleData = allTransactions.some((transaction) => transaction.id.startsWith('sample-'))
 
   function clearFilters() {
     setFilterType('all')
@@ -97,17 +91,6 @@ export default function TransactionsPanel({
             <Icon name="download" size={17} />
             ייצוא CSV
           </button>
-          {hasSampleData ? (
-            <button className="button button-quiet danger-quiet" type="button" onClick={onClearSamples}>
-              <Icon name="trash" size={16} />
-              ניקוי דוגמאות
-            </button>
-          ) : (
-            <button className="button button-quiet" type="button" onClick={onRestoreSamples}>
-              <Icon name="wallet" size={16} />
-              טען דוגמאות
-            </button>
-          )}
           <button className="button button-primary" type="button" onClick={onCreate}>
             <Icon name="plus" size={18} />
             תנועה חדשה

@@ -10,7 +10,6 @@ import {
   DEFAULT_CATEGORIES,
   STORAGE_KEY,
   applyRecurringEdit,
-  createSampleData,
   downloadFile,
   getExpenseCategoryGroups,
   getExpenseCategoryOptions,
@@ -175,7 +174,7 @@ function App() {
               editingTransaction,
               values,
               selectedMonth,
-              `${editingTransaction.id.startsWith('sample-') ? 'sample-' : ''}${makeId()}`,
+              makeId(),
             )
           : current.transactions.map((entry) => (entry.id === editingTransaction.id ? transaction : entry))
         : [transaction, ...current.transactions],
@@ -291,22 +290,6 @@ function App() {
     } finally {
       event.target.value = ''
     }
-  }
-
-  function clearSampleData() {
-    if (!window.confirm('להסיר את תנועות ויעדי הדוגמה?')) return
-    updateData((current) => ({
-      ...current,
-      transactions: current.transactions.filter((transaction) => !transaction.id.startsWith('sample-')),
-      budgets: current.budgets.filter((budget) => !budget.id.startsWith('sample-')),
-    }))
-    announce('נתוני הדוגמה הוסרו.')
-  }
-
-  function restoreSampleData() {
-    if (!window.confirm('הוספת הדוגמאות תחליף את הנתונים הנוכחיים. להמשיך?')) return
-    updateData(() => createSampleData())
-    announce('נתוני הדוגמה שוחזרו.')
   }
 
   return (
@@ -441,8 +424,6 @@ function App() {
           onCreate={openNewTransaction}
           onEdit={openEditTransaction}
           onDelete={deleteTransaction}
-          onClearSamples={clearSampleData}
-          onRestoreSamples={restoreSampleData}
         />
 
         <footer className="app-footer">
