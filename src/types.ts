@@ -22,6 +22,7 @@ export interface Transaction {
   date: string
   description: string
   recurring: boolean
+  seriesId?: string
   endMonth?: string | null
 }
 

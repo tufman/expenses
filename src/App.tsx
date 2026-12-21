@@ -10,6 +10,7 @@ import {
   DEFAULT_CATEGORIES,
   STORAGE_KEY,
   applyRecurringEdit,
+  backupFileName,
   downloadFile,
   getExpenseCategoryGroups,
   getExpenseCategoryOptions,
@@ -161,7 +162,14 @@ function App() {
       announce('התאריך של תנועה חוזרת צריך להיות בחודש הנבחר.', 'error')
       return
     }
-    const transaction = { ...values, id: editingTransaction?.id ?? makeId() }
+    const transactionId = editingTransaction?.id ?? makeId()
+    const transaction = {
+      ...values,
+      id: transactionId,
+      ...(values.recurring
+        ? { seriesId: editingTransaction?.seriesId ?? editingTransaction?.id ?? transactionId }
+        : {}),
+    }
     updateData((current) => ({
       ...current,
       transactions: editingTransaction
@@ -187,7 +195,11 @@ function App() {
     if (!window.confirm(message)) return
     updateData((current) => ({
       ...current,
-      transactions: current.transactions.filter((entry) => entry.id !== transaction.id),
+      transactions: current.transactions.filter(
+        (entry) =>
+          entry.id !== transaction.id &&
+          (!transaction.recurring || entry.seriesId !== (transaction.seriesId ?? transaction.id)),
+      ),
     }))
     announce('התנועה נמחקה.')
   }
@@ -329,7 +341,7 @@ function App() {
               type="button"
               onClick={() =>
                 downloadFile(
-                  `budget-backup-${monthKey(new Date())}.json`,
+                  backupFileName(),
                   JSON.stringify(data, null, 2),
                   'application/json;charset=utf-8',
                 )

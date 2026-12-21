@@ -95,6 +95,17 @@ export function monthKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
 }
 
+export function backupFileName(date = new Date()): string {
+  const datePart = localDateString(date)
+  const timePart = [
+    date.getHours(),
+    date.getMinutes(),
+    date.getSeconds(),
+    date.getMilliseconds(),
+  ].map((part, index) => String(part).padStart(index === 3 ? 3 : 2, '0')).join('-')
+  return `budget-backup-${datePart}-${timePart}.json`
+}
+
 export function shiftMonth(date: Date, amount: number): Date {
   return new Date(date.getFullYear(), date.getMonth() + amount, 1)
 }
@@ -150,18 +161,69 @@ export function applyRecurringEdit(
   nextId: string,
 ): Transaction[] {
   const selectedMonth = monthKey(month)
-  const startMonth = previous.date.slice(0, 7)
-  if (!previous.recurring || selectedMonth <= startMonth) {
+  const seriesId = previous.seriesId ?? previous.id
+  if (!previous.recurring) {
     const updated = { ...previous, ...values, id: previous.id }
     return transactions.map((transaction) => transaction.id === previous.id ? updated : transaction)
   }
 
-  const previousMonth = monthKey(shiftMonth(month, -1))
-  const previousSegment = { ...previous, endMonth: previousMonth }
-  const nextSegment: Transaction = { ...values, id: nextId }
-  return transactions
-    .map((transaction) => transaction.id === previous.id ? previousSegment : transaction)
-    .concat(nextSegment)
+  const series = transactions.filter(
+    (transaction) => transaction.id === previous.id || transaction.seriesId === seriesId,
+  )
+  const editedDay = Number(values.date.slice(8, 10))
+  const result: Transaction[] = []
+
+  for (const transaction of transactions) {
+    if (!series.includes(transaction)) {
+      result.push(transaction)
+      continue
+    }
+
+    const transactionMonth = transaction.date.slice(0, 7)
+    if (transactionMonth < selectedMonth && (!transaction.endMonth || transaction.endMonth >= selectedMonth)) {
+      const previousMonth = monthKey(shiftMonth(month, -1))
+      result.push({ ...transaction, seriesId, endMonth: previousMonth })
+      result.push({
+        ...values,
+        id: nextId,
+        seriesId,
+        ...(transaction.endMonth ? { endMonth: transaction.endMonth } : {}),
+      })
+      continue
+    }
+
+    if (transactionMonth >= selectedMonth) {
+      const transactionDate = new Date(
+        Number(transactionMonth.slice(0, 4)),
+        Number(transactionMonth.slice(5, 7)) - 1,
+        1,
+      )
+      const lastDay = new Date(
+        transactionDate.getFullYear(),
+        transactionDate.getMonth() + 1,
+        0,
+      ).getDate()
+      result.push({
+        ...transaction,
+        ...values,
+        id: transaction.id,
+        date: localDateString(
+          new Date(
+            transactionDate.getFullYear(),
+            transactionDate.getMonth(),
+            Math.min(editedDay, lastDay),
+          ),
+        ),
+        seriesId,
+        ...(transaction.endMonth ? { endMonth: transaction.endMonth } : {}),
+      })
+      continue
+    }
+
+    result.push({ ...transaction, seriesId })
+  }
+
+  return result
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -199,6 +261,8 @@ function isTransaction(value: unknown): value is Transaction {
     (value.paymentMethod === undefined ||
       (value.type === 'expense' &&
         (value.paymentMethod === 'cash' || value.paymentMethod === 'credit'))) &&
+    (value.seriesId === undefined ||
+      (typeof value.seriesId === 'string' && value.seriesId.length > 0)) &&
     hasMainCategory === hasSubcategory &&
     (!hasMainCategory || value.type === 'expense') &&
     (!hasMainCategory ||
@@ -225,6 +289,71 @@ function isBudget(value: unknown): value is Budget {
     Number.isSafeInteger(value.limit) &&
     value.limit > 0
   )
+}
+
+function linkLegacyRecurringSegments(transactions: Transaction[]): Transaction[] {
+  const legacySegments = transactions.filter((transaction) => transaction.recurring && !transaction.seriesId)
+  const successors = new Map<string, string[]>()
+  const predecessors = new Map<string, string[]>()
+
+  for (const previous of legacySegments) {
+    if (!previous.endMonth) continue
+    const [year, month] = previous.endMonth.split('-').map(Number)
+    const nextMonth = monthKey(shiftMonth(new Date(year, month - 1, 1), 1))
+    for (const next of legacySegments) {
+      if (
+        previous.id === next.id ||
+        next.date.slice(0, 7) !== nextMonth ||
+        next.date.slice(8, 10) !== previous.date.slice(8, 10) ||
+        next.type !== previous.type ||
+        next.amount !== previous.amount ||
+        next.paymentMethod !== previous.paymentMethod
+      ) {
+        continue
+      }
+      successors.set(previous.id, [...(successors.get(previous.id) ?? []), next.id])
+      predecessors.set(next.id, [...(predecessors.get(next.id) ?? []), previous.id])
+    }
+  }
+
+  const parent = new Map(legacySegments.map((transaction) => [transaction.id, transaction.id]))
+  function find(id: string): string {
+    const currentParent = parent.get(id)
+    if (!currentParent || currentParent === id) return id
+    const root = find(currentParent)
+    parent.set(id, root)
+    return root
+  }
+  function union(first: string, second: string) {
+    const firstRoot = find(first)
+    const secondRoot = find(second)
+    if (firstRoot !== secondRoot) parent.set(secondRoot, firstRoot)
+  }
+
+  for (const [previousId, nextIds] of successors) {
+    if (nextIds.length !== 1) continue
+    const [nextId] = nextIds
+    if (predecessors.get(nextId)?.length === 1) union(previousId, nextId)
+  }
+
+  const components = new Map<string, Transaction[]>()
+  for (const transaction of legacySegments) {
+    const root = find(transaction.id)
+    components.set(root, [...(components.get(root) ?? []), transaction])
+  }
+  const seriesByTransactionId = new Map<string, string>()
+  for (const segments of components.values()) {
+    if (segments.length < 2) continue
+    const first = [...segments].sort(
+      (a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id),
+    )[0]
+    for (const segment of segments) seriesByTransactionId.set(segment.id, first.id)
+  }
+
+  return transactions.map((transaction) => {
+    const seriesId = seriesByTransactionId.get(transaction.id)
+    return seriesId ? { ...transaction, seriesId } : transaction
+  })
 }
 
 export function validateAppData(value: unknown): AppData {
@@ -262,7 +391,7 @@ export function validateAppData(value: unknown): AppData {
   }
 
   return {
-    transactions: value.transactions,
+    transactions: linkLegacyRecurringSegments(value.transactions),
     budgets: value.budgets,
     customCategories: { income, expense },
     customExpenseCategories,
@@ -288,8 +417,10 @@ export function downloadFile(name: string, content: string, type: string): void 
   const link = document.createElement('a')
   link.href = url
   link.download = name
+  document.body.append(link)
   link.click()
-  window.setTimeout(() => URL.revokeObjectURL(url), 0)
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 function csvCell(value: string): string {
