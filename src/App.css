@@ -919,6 +919,12 @@ p {
   font-weight: 500;
 }
 
+.transaction-group-row th .transaction-group-total {
+  margin-right: 15px;
+  color: var(--ink);
+  font-weight: 650;
+}
+
 .transaction-description {
   display: flex;
   align-items: center;

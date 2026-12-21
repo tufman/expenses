@@ -118,12 +118,22 @@ export default function TransactionsPanel({
 
     return [
       ...(incomeTransactions.length
-        ? [{ key: INCOME_CATEGORY, label: 'הכנסות', transactions: incomeTransactions }]
+        ? [{
+            key: INCOME_CATEGORY,
+            label: 'הכנסות',
+            transactions: incomeTransactions,
+            total: incomeTransactions.reduce((sum, transaction) => sum + transaction.amount, 0),
+          }]
         : []),
       ...expenseGroups.flatMap((group) => {
         const groupTransactions = expenseTransactions.get(group.name)
         return groupTransactions?.length
-          ? [{ key: group.name, label: group.name, transactions: groupTransactions }]
+          ? [{
+              key: group.name,
+              label: group.name,
+              transactions: groupTransactions,
+              total: groupTransactions.reduce((sum, transaction) => sum + transaction.amount, 0),
+            }]
           : []
       }),
     ]
@@ -251,6 +261,7 @@ export default function TransactionsPanel({
                     <th colSpan={6} scope="rowgroup">
                       <span>{group.label}</span>
                       <small>{group.transactions.length} תנועות</small>
+                      <small className="transaction-group-total">סה״כ {formatMoney(group.total)}</small>
                     </th>
                   </tr>
                   {group.transactions.map((transaction) => (
