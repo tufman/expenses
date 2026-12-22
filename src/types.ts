@@ -11,10 +11,18 @@ export interface CategoryOption {
   label: string
 }
 
+export interface AmountCalculation {
+  mode: 'equation' | 'average'
+  input: string
+}
+
 export interface Transaction {
   id: string
   type: TransactionType
   amount: number
+  amountCalculation?: AmountCalculation
+  /** Legacy field migrated to amountCalculation when loading saved data. */
+  amountExpression?: string
   category: string
   mainCategory?: string
   subcategory?: string

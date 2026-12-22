@@ -1,11 +1,108 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { DEFAULT_CATEGORIES, localDateString } from '../data'
-import type { ExpenseCategoryGroup, ExpensePaymentMethod, Transaction, TransactionType } from '../types'
+import { DEFAULT_CATEGORIES, formatMoney, localDateString } from '../data'
+import type { AmountCalculation, ExpenseCategoryGroup, ExpensePaymentMethod, Transaction, TransactionType } from '../types'
 import { Icon } from './Icons'
 
 const LEGACY_CATEGORY_GROUP = '__legacy__'
 const ADD_CATEGORY_GROUP = '__add_category__'
+type AmountMode = 'exact' | 'equation' | 'average'
+
+function parseDecimalPrice(value: string): number | null {
+  const trimmed = value.trim()
+  if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(trimmed)) return null
+  const parsed = Number(trimmed)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
+function evaluateEquation(input: string): number | null {
+  const expression = input.trim().replace(/^=/, '')
+  if (!expression) return null
+  let position = 0
+
+  const skipWhitespace = () => {
+    while (/\s/.test(expression[position] ?? '')) position += 1
+  }
+
+  const parsePrimary = (): number | null => {
+    skipWhitespace()
+    const character = expression[position]
+    if (character === '+' || character === '-') {
+      position += 1
+      const value = parsePrimary()
+      return value === null ? null : character === '-' ? -value : value
+    }
+    if (character === '(') {
+      position += 1
+      const value = parseExpression()
+      skipWhitespace()
+      if (value === null || expression[position] !== ')') return null
+      position += 1
+      return value
+    }
+    const match = expression.slice(position).match(/^(?:\d+(?:\.\d*)?|\.\d+)/)
+    if (!match) return null
+    position += match[0].length
+    return Number(match[0])
+  }
+
+  const parseTerm = (): number | null => {
+    let value = parsePrimary()
+    if (value === null) return null
+    while (true) {
+      skipWhitespace()
+      if (expression[position] !== '*' && expression[position] !== '/') break
+      const operator = expression[position]
+      position += 1
+      const next = parsePrimary()
+      if (next === null) return null
+      value = operator === '*' ? value * next : value / next
+    }
+    return value
+  }
+
+  const parseExpression = (): number | null => {
+    let value = parseTerm()
+    if (value === null) return null
+    while (true) {
+      skipWhitespace()
+      if (expression[position] !== '+' && expression[position] !== '-') break
+      const operator = expression[position]
+      position += 1
+      const next = parseTerm()
+      if (next === null) return null
+      value = operator === '+' ? value + next : value - next
+    }
+    return value
+  }
+
+  const result = parseExpression()
+  skipWhitespace()
+  return position === expression.length && result !== null && Number.isFinite(result)
+    ? result
+    : null
+}
+
+function parseAmount(input: string, mode: AmountMode): number | null {
+  const value = input.trim()
+  if (!value) return null
+
+  let amountInShekels: number | null
+  if (mode === 'exact') {
+    amountInShekels = parseDecimalPrice(value)
+  } else if (mode === 'equation') {
+    amountInShekels = evaluateEquation(value)
+  } else {
+    const prices = value.split(',').map(parseDecimalPrice)
+    amountInShekels = prices.length && prices.every((price) => price !== null && price > 0)
+      ? prices.reduce<number>((sum, price) => sum + (price ?? 0), 0) / prices.length
+      : null
+  }
+
+  if (amountInShekels === null || amountInShekels <= 0) return null
+  const amountInAgorot = Math.round(amountInShekels * 100)
+  return Number.isSafeInteger(amountInAgorot) && amountInAgorot > 0 ? amountInAgorot : null
+}
 
 interface TransactionForm {
   type: TransactionType
@@ -60,7 +157,9 @@ function initialForm(
   if (!transaction) return emptyForm('expense', expenseCategories, incomeCategories)
   return {
     type: transaction.type,
-    amount: (transaction.amount / 100).toFixed(2),
+    amount: transaction.amountCalculation?.input ??
+      transaction.amountExpression ??
+      (transaction.amount / 100).toFixed(2),
     category: transaction.category,
     mainCategory: transaction.type !== 'expense'
       ? ''
@@ -89,6 +188,10 @@ export default function TransactionModal({
   const [form, setForm] = useState(() =>
     initialForm(transaction, occurrenceDate, expenseCategories, [...DEFAULT_CATEGORIES.income, ...categories.income]),
   )
+  const [amountMode, setAmountMode] = useState<AmountMode>(
+    () => transaction?.amountCalculation?.mode ??
+      (transaction?.amountExpression ? 'equation' : 'exact'),
+  )
   const [categoryDraft, setCategoryDraft] = useState('')
   const [expenseMainSelection, setExpenseMainSelection] = useState(
     transaction?.mainCategory ?? expenseCategories[0]?.name ?? ADD_CATEGORY_GROUP,
@@ -108,12 +211,12 @@ export default function TransactionModal({
     ? [{ name: LEGACY_CATEGORY_GROUP, subcategories: legacySubcategories }, ...expenseCategories]
     : expenseCategories
 
+  const parsedAmount = parseAmount(form.amount, amountMode)
+
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const amountValue = Number(form.amount)
-    const amount = Math.round(amountValue * 100)
-    if (!Number.isFinite(amountValue) || amount <= 0 || !Number.isSafeInteger(amount)) {
-      onError('יש להזין סכום חיובי ותקין.')
+    if (parsedAmount === null) {
+      onError('יש להזין סכום חיובי ותקין לפי אופן ההזנה שנבחר.')
       return
     }
     if (form.type === 'expense' && !form.paymentMethod) {
@@ -131,7 +234,15 @@ export default function TransactionModal({
     }
     onSave({
       type: form.type,
-      amount,
+      amount: parsedAmount,
+      ...(amountMode !== 'exact'
+        ? {
+            amountCalculation: {
+              mode: amountMode,
+              input: form.amount.trim(),
+            } satisfies AmountCalculation,
+          }
+        : {}),
       category: form.type === 'expense' ? form.subcategory : form.category,
       ...(form.type === 'expense' && form.mainCategory !== LEGACY_CATEGORY_GROUP
         ? { mainCategory: form.mainCategory, subcategory: form.subcategory }
@@ -224,21 +335,62 @@ export default function TransactionModal({
               הכנסה
             </button>
           </div>
+          <div className="amount-entry-modes" role="group" aria-label="אופן הזנת הסכום">
+            <button
+              type="button"
+              className={amountMode === 'exact' ? 'active' : ''}
+              aria-pressed={amountMode === 'exact'}
+              onClick={() => setAmountMode('exact')}
+            >
+              מחיר מדויק
+            </button>
+            <button
+              type="button"
+              className={amountMode === 'equation' ? 'active' : ''}
+              aria-pressed={amountMode === 'equation'}
+              onClick={() => setAmountMode('equation')}
+            >
+              משוואה
+            </button>
+            <button
+              type="button"
+              className={amountMode === 'average' ? 'active' : ''}
+              aria-pressed={amountMode === 'average'}
+              onClick={() => setAmountMode('average')}
+            >
+              ממוצע מחירים
+            </button>
+          </div>
           <label className="form-field">
             <span>סכום <b>*</b></span>
             <div className="currency-input modal-currency-input">
               <span>₪</span>
               <input
-                type="number"
-                min="0.01"
-                step="0.01"
+                type="text"
+                inputMode={amountMode === 'exact' ? 'decimal' : 'text'}
                 value={form.amount}
                 onChange={(event) => setForm((current) => ({ ...current, amount: event.target.value }))}
-                placeholder="0.00"
+                placeholder={
+                  amountMode === 'equation'
+                    ? '=(1000+500)/2'
+                    : amountMode === 'average'
+                      ? '100, 200, 300'
+                      : '0.00'
+                }
                 autoFocus
                 required
               />
             </div>
+            <small className="amount-entry-hint">
+              {amountMode === 'equation'
+                ? 'אפשר להשתמש בסוגריים ובפעולות +, −, ×, ÷'
+                : amountMode === 'average'
+                  ? 'הפרידו בין המחירים באמצעות פסיק'
+                  : 'הזינו את המחיר המדויק בשקלים'}
+            </small>
+            {amountMode !== 'exact' && parsedAmount !== null && (
+              <small className="amount-entry-preview">הסכום המחושב: {formatMoney(parsedAmount)}</small>
+            )}
           </label>
           <div className="form-grid">
             {form.type === 'expense' ? (

@@ -260,6 +260,7 @@ export default function TransactionsPanel({
                 <th>קטגוריה</th>
                 <th>תאריך</th>
                 <th>סוג</th>
+                <th>חישוב</th>
                 <th className="amount-heading">סכום</th>
                 <th><span className="visually-hidden">פעולות</span></th>
               </tr>
@@ -270,7 +271,7 @@ export default function TransactionsPanel({
                 return (
                   <Fragment key={group.key}>
                     <tr className="transaction-group-row">
-                      <th colSpan={6} scope="rowgroup">
+                      <th colSpan={7} scope="rowgroup">
                         <button
                           className="transaction-group-toggle"
                           type="button"
@@ -329,6 +330,8 @@ function TransactionRow({
   onEdit: (transaction: DisplayTransaction) => void
   onDelete: (transaction: DisplayTransaction) => void
 }) {
+  const calculationInput = transaction.amountCalculation?.input ?? transaction.amountExpression
+
   return (
     <tr>
       <td>
@@ -358,6 +361,13 @@ function TransactionRow({
           <i />
           {transaction.type === 'income' ? 'הכנסה' : 'הוצאה'}
         </span>
+      </td>
+      <td className="calculation-cell">
+        {calculationInput && (
+          <span className="calculation-pill" dir="ltr" aria-label={`חישוב סכום: ${calculationInput}`}>
+            {calculationInput}
+          </span>
+        )}
       </td>
       <td className={`transaction-amount ${transaction.type}`}>
         {transaction.type === 'income' ? '+' : '−'}{formatMoney(transaction.amount)}

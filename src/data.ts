@@ -1,5 +1,6 @@
 import type {
   AppData,
+  AmountCalculation,
   Budget,
   CategoryOption,
   DisplayTransaction,
@@ -163,7 +164,13 @@ export function applyRecurringEdit(
   const selectedMonth = monthKey(month)
   const seriesId = previous.seriesId ?? previous.id
   if (!previous.recurring) {
-    const updated = { ...previous, ...values, id: previous.id }
+    const updated = {
+      ...previous,
+      ...values,
+      amountCalculation: values.amountCalculation,
+      amountExpression: values.amountExpression,
+      id: previous.id,
+    }
     return transactions.map((transaction) => transaction.id === previous.id ? updated : transaction)
   }
 
@@ -206,6 +213,8 @@ export function applyRecurringEdit(
       result.push({
         ...transaction,
         ...values,
+        amountCalculation: values.amountCalculation,
+        amountExpression: values.amountExpression,
         id: transaction.id,
         date: localDateString(
           new Date(
@@ -247,6 +256,15 @@ function isValidEndMonth(value: Record<string, unknown>): boolean {
   )
 }
 
+function isAmountCalculation(value: unknown): value is AmountCalculation {
+  return (
+    isRecord(value) &&
+    (value.mode === 'equation' || value.mode === 'average') &&
+    typeof value.input === 'string' &&
+    value.input.trim().length > 0
+  )
+}
+
 function isTransaction(value: unknown): value is Transaction {
   const hasMainCategory = isRecord(value) && value.mainCategory !== undefined
   const hasSubcategory = isRecord(value) && value.subcategory !== undefined
@@ -257,6 +275,9 @@ function isTransaction(value: unknown): value is Transaction {
     typeof value.amount === 'number' &&
     Number.isSafeInteger(value.amount) &&
     value.amount > 0 &&
+    (value.amountCalculation === undefined || isAmountCalculation(value.amountCalculation)) &&
+    (value.amountExpression === undefined ||
+      (typeof value.amountExpression === 'string' && value.amountExpression.trim().length > 0)) &&
     typeof value.category === 'string' &&
     (value.paymentMethod === undefined ||
       (value.type === 'expense' &&
@@ -390,8 +411,16 @@ export function validateAppData(value: unknown): AppData {
     throw new Error('קובץ הגיבוי מכיל קטגוריות הוצאות לא תקינות.')
   }
 
+  const transactions = value.transactions.map((transaction) => {
+    if (!transaction.amountExpression) return transaction
+    const { amountExpression, ...current } = transaction
+    return current.amountCalculation
+      ? current
+      : { ...current, amountCalculation: { mode: 'equation' as const, input: amountExpression } }
+  })
+
   return {
-    transactions: linkLegacyRecurringSegments(value.transactions),
+    transactions: linkLegacyRecurringSegments(transactions),
     budgets: value.budgets,
     customCategories: { income, expense },
     customExpenseCategories,

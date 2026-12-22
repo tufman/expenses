@@ -1023,6 +1023,22 @@ p {
   font-size: 10px;
 }
 
+.calculation-pill {
+  padding: 5px 9px;
+  display: inline-block;
+  border-radius: 20px;
+  color: var(--ink);
+  background: var(--calculation-highlight);
+  font-size: 10px;
+  direction: ltr;
+  unicode-bidi: plaintext;
+}
+
+.calculation-cell {
+  direction: ltr;
+  text-align: left;
+}
+
 .transaction-category-cell {
   display: flex;
   flex-direction: column;
@@ -1236,6 +1252,41 @@ p {
   color: var(--success);
 }
 
+.amount-entry-modes {
+  margin-bottom: 12px;
+  padding: 3px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  border-radius: 9px;
+  background: var(--surface-muted);
+}
+
+.amount-entry-modes button {
+  min-width: 0;
+  min-height: 34px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--muted);
+  background: transparent;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.amount-entry-modes button.active {
+  color: var(--ink);
+  border-color: var(--border);
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(20 30 35 / 6%);
+}
+
+.amount-entry-modes button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 .form-field {
   margin-bottom: 15px;
 }
@@ -1253,6 +1304,17 @@ p {
 .modal-currency-input input {
   height: 44px;
   font-size: 17px;
+  font-weight: 600;
+}
+
+.amount-entry-hint,
+.amount-entry-preview {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.amount-entry-preview {
+  color: var(--success);
   font-weight: 600;
 }
 
@@ -1541,7 +1603,7 @@ p {
   }
 
   .transaction-table {
-    min-width: 690px;
+    min-width: 790px;
   }
 
   .row-actions {
