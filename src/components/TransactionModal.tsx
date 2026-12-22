@@ -44,10 +44,10 @@ function emptyForm(
     category: type === 'expense' ? firstSubcategory : incomeCategories[0] ?? '',
     mainCategory: type === 'expense' ? firstGroup?.name ?? '' : '',
     subcategory: type === 'expense' ? firstSubcategory : '',
-    paymentMethod: '',
+    paymentMethod: type === 'expense' ? 'credit' : '',
     date: localDateString(new Date()),
     description: '',
-    recurring: false,
+    recurring: type === 'expense',
   }
 }
 
