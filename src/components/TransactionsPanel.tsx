@@ -331,6 +331,13 @@ function TransactionRow({
   onDelete: (transaction: DisplayTransaction) => void
 }) {
   const calculationInput = transaction.amountCalculation?.input ?? transaction.amountExpression
+  const rowCategory = transaction.type === 'expense'
+    ? transaction.subcategory
+    : transaction.category
+  const rowDescription = transaction.description ||
+    (transaction.type === 'income'
+      ? transaction.category
+      : transaction.subcategory ?? (transaction.mainCategory ? transaction.category : ''))
 
   return (
     <tr>
@@ -340,14 +347,14 @@ function TransactionRow({
             {transaction.type === 'income' ? <IncomeSymbol /> : <ExpenseSymbol />}
           </span>
           <div>
-            <strong>{transaction.description || transactionCategoryLabel(transaction)}</strong>
+            {rowDescription && <strong>{rowDescription}</strong>}
             {transaction.recurring && <small className="recurring-label">חודשי</small>}
           </div>
         </div>
       </td>
       <td>
         <div className="transaction-category-cell">
-          <span className="category-pill">{transactionCategoryLabel(transaction)}</span>
+          {rowCategory && <span className="category-pill">{rowCategory}</span>}
           {transaction.paymentMethod && (
             <small className="payment-method-label">
               {transaction.paymentMethod === 'cash' ? 'מזומן' : 'אשראי'}
