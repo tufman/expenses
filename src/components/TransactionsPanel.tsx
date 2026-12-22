@@ -44,6 +44,7 @@ export default function TransactionsPanel({
   const [filterSubcategory, setFilterSubcategory] = useState(ALL_CATEGORIES)
   const [searchText, setSearchText] = useState('')
   const [sortBy, setSortBy] = useState<SortOrder>('date-desc')
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set())
 
   const expenseGroups = useMemo(() => {
     const groups = new Map(expenseCategories.map((group) => [group.name, [...group.subcategories]]))
@@ -144,6 +145,15 @@ export default function TransactionsPanel({
     setFilterMainCategory(ALL_CATEGORIES)
     setFilterSubcategory(ALL_CATEGORIES)
     setSearchText('')
+  }
+
+  function toggleGroup(groupKey: string) {
+    setExpandedGroups((current) => {
+      const next = new Set(current)
+      if (next.has(groupKey)) next.delete(groupKey)
+      else next.add(groupKey)
+      return next
+    })
   }
 
   return (
@@ -255,25 +265,36 @@ export default function TransactionsPanel({
               </tr>
             </thead>
             <tbody>
-              {transactionGroups.map((group) => (
-                <Fragment key={group.key}>
-                  <tr className="transaction-group-row">
-                    <th colSpan={6} scope="rowgroup">
-                      <span>{group.label}</span>
-                      <small>{group.transactions.length} תנועות</small>
-                      <small className="transaction-group-total">סה״כ {formatMoney(group.total)}</small>
-                    </th>
-                  </tr>
-                  {group.transactions.map((transaction) => (
-                    <TransactionRow
-                      key={`${transaction.id}-${transaction.occurrenceMonth}`}
-                      transaction={transaction}
-                      onEdit={onEdit}
-                      onDelete={onDelete}
-                    />
-                  ))}
-                </Fragment>
-              ))}
+              {transactionGroups.map((group) => {
+                const isExpanded = expandedGroups.has(group.key)
+                return (
+                  <Fragment key={group.key}>
+                    <tr className="transaction-group-row">
+                      <th colSpan={6} scope="rowgroup">
+                        <button
+                          className="transaction-group-toggle"
+                          type="button"
+                          aria-expanded={isExpanded}
+                          onClick={() => toggleGroup(group.key)}
+                        >
+                          <Icon name="chevron-down" size={15} />
+                          <span>{group.label}</span>
+                          <small>{group.transactions.length} תנועות</small>
+                          <small className="transaction-group-total">סה״כ {formatMoney(group.total)}</small>
+                        </button>
+                      </th>
+                    </tr>
+                    {isExpanded && group.transactions.map((transaction) => (
+                      <TransactionRow
+                        key={`${transaction.id}-${transaction.occurrenceMonth}`}
+                        transaction={transaction}
+                        onEdit={onEdit}
+                        onDelete={onDelete}
+                      />
+                    ))}
+                  </Fragment>
+                )
+              })}
             </tbody>
           </table>
         </div>

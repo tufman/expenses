@@ -927,8 +927,6 @@ p {
 }
 
 .transaction-group-row th {
-  height: 37px;
-  padding: 0 15px 0 21px;
   border-top: 1px solid var(--border);
   color: var(--ink);
   background: var(--surface-muted);
@@ -937,15 +935,44 @@ p {
   text-align: right;
 }
 
+.transaction-group-toggle {
+  width: 100%;
+  min-height: 37px;
+  padding: 0 15px 0 21px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+
+.transaction-group-toggle > svg {
+  flex: 0 0 auto;
+  color: var(--muted);
+  transition: transform 160ms ease;
+}
+
+.transaction-group-toggle[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+
+.transaction-group-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 .transaction-group-row th small {
-  margin-right: 9px;
   color: var(--muted);
   font-size: 9px;
   font-weight: 500;
 }
 
 .transaction-group-row th .transaction-group-total {
-  margin-right: 15px;
+  margin-right: 6px;
   color: var(--ink);
   font-weight: 650;
 }
