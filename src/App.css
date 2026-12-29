@@ -839,6 +839,19 @@ p {
   background: color-mix(in srgb, var(--surface-muted) 57%, var(--surface));
 }
 
+.group-bulk-toggle-row {
+  padding: 5px 21px;
+  display: flex;
+  justify-content: flex-start;
+  border-bottom: 1px solid var(--border);
+}
+
+.group-bulk-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
 .search-field {
   min-width: 180px;
   height: 37px;

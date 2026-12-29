@@ -168,6 +168,8 @@ export default function TransactionsPanel({
       }),
     ]
   }, [expenseGroups, sortBy, visibleTransactions])
+  const allGroupsExpanded =
+    transactionGroups.length > 0 && transactionGroups.every((group) => expandedGroups.has(group.key))
 
   function clearFilters() {
     setFilterType('all')
@@ -281,8 +283,26 @@ export default function TransactionsPanel({
       </div>
 
       {visibleTransactions.length ? (
-        <div className="table-scroll">
-          <table className="transaction-table">
+        <>
+          <div className="group-bulk-toggle-row">
+            <button
+              className="text-button group-bulk-toggle"
+              type="button"
+              aria-pressed={allGroupsExpanded}
+              onClick={() =>
+                setExpandedGroups(
+                  allGroupsExpanded
+                    ? new Set()
+                    : new Set(transactionGroups.map((group) => group.key)),
+                )
+              }
+            >
+              <Icon name="chevron-down" size={14} />
+              {allGroupsExpanded ? 'סגירת כל הקטגוריות' : 'פתיחת כל הקטגוריות'}
+            </button>
+          </div>
+          <div className="table-scroll">
+            <table className="transaction-table">
             <thead>
               <tr>
                 <th>תיאור</th>
@@ -333,8 +353,9 @@ export default function TransactionsPanel({
                 )
               })}
             </tbody>
-          </table>
-        </div>
+            </table>
+          </div>
+        </>
       ) : (
         <div className="empty-transactions">
           <span className="empty-icon"><Icon name="wallet" size={24} /></span>
