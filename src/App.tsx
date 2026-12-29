@@ -227,6 +227,17 @@ function App() {
     setDeletingTransaction(transaction)
   }
 
+  function markTransactionUpdatedToday(transaction: DisplayTransaction) {
+    const updatedAt = localDateString(new Date())
+    updateData((current) => ({
+      ...current,
+      transactions: current.transactions.map((entry) =>
+        entry.id === transaction.id ? { ...entry, updatedAt } : entry,
+      ),
+    }))
+    announce('תאריך העדכון עודכן להיום.')
+  }
+
   function deleteSingleTransaction() {
     if (!deletingTransaction) return
     updateData((current) => ({
@@ -502,6 +513,7 @@ function App() {
           onCreate={openNewTransaction}
           onEdit={openEditTransaction}
           onDelete={deleteTransaction}
+          onMarkUpdated={markTransactionUpdatedToday}
         />
 
         <footer className="app-footer">

@@ -26,6 +26,7 @@ interface TransactionsPanelProps {
   onCreate: () => void
   onEdit: (transaction: DisplayTransaction) => void
   onDelete: (transaction: DisplayTransaction) => void
+  onMarkUpdated: (transaction: DisplayTransaction) => void
 }
 
 export default function TransactionsPanel({
@@ -38,6 +39,7 @@ export default function TransactionsPanel({
   onCreate,
   onEdit,
   onDelete,
+  onMarkUpdated,
 }: TransactionsPanelProps) {
   const [filterType, setFilterType] = useState<'all' | TransactionType>('all')
   const [filterMainCategory, setFilterMainCategory] = useState(ALL_CATEGORIES)
@@ -292,6 +294,7 @@ export default function TransactionsPanel({
                         transaction={transaction}
                         onEdit={onEdit}
                         onDelete={onDelete}
+                        onMarkUpdated={onMarkUpdated}
                       />
                     ))}
                   </Fragment>
@@ -326,10 +329,12 @@ function TransactionRow({
   transaction,
   onEdit,
   onDelete,
+  onMarkUpdated,
 }: {
   transaction: DisplayTransaction
   onEdit: (transaction: DisplayTransaction) => void
   onDelete: (transaction: DisplayTransaction) => void
+  onMarkUpdated: (transaction: DisplayTransaction) => void
 }) {
   const calculationInput = transaction.amountCalculation?.input ?? transaction.amountExpression
   const rowCategory = transaction.type === 'expense'
@@ -365,7 +370,22 @@ function TransactionRow({
         </div>
       </td>
       <td className="transaction-date">{formatDate(transaction.createdAt ?? transaction.date)}</td>
-      <td className="transaction-date">{formatDate(transaction.updatedAt ?? transaction.createdAt ?? transaction.date)}</td>
+      <td>
+        <div className="updated-date-cell">
+          <span className="transaction-date">
+            {formatDate(transaction.updatedAt ?? transaction.createdAt ?? transaction.date)}
+          </span>
+          <button
+            className="icon-button row-action updated-date-action"
+            type="button"
+            onClick={() => onMarkUpdated(transaction)}
+            aria-label="עדכון תאריך העדכון להיום"
+            title="עדכון תאריך העדכון להיום"
+          >
+            <Icon name="calendar" size={16} />
+          </button>
+        </div>
+      </td>
       <td>
         <span className={`type-label ${transaction.type}`}>
           <i />

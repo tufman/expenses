@@ -1071,6 +1071,17 @@ p {
   color: var(--muted) !important;
 }
 
+.updated-date-cell {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.updated-date-action {
+  width: 25px;
+  height: 25px;
+}
+
 .type-label {
   display: inline-flex;
   align-items: center;
