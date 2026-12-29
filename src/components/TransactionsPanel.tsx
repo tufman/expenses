@@ -5,6 +5,7 @@ import {
   expenseCategoryKey,
   formatDate,
   formatMoney,
+  getUpdateFreshnessColor,
   monthKey,
   monthLabel,
   transactionCategoryLabel,
@@ -15,6 +16,30 @@ import { ExpenseSymbol, Icon, IncomeSymbol, ReceiptSymbol } from './Icons'
 type SortOrder = 'date-desc' | 'date-asc' | 'amount-desc' | 'amount-asc'
 const ALL_CATEGORIES = 'all'
 const INCOME_CATEGORY = '__income__'
+type FreshnessColor = ReturnType<typeof getUpdateFreshnessColor>
+
+function getGroupFreshnessColor(transactions: DisplayTransaction[]): FreshnessColor {
+  const colors = transactions.map((transaction) =>
+    getUpdateFreshnessColor(transaction.updatedAt ?? transaction.createdAt ?? transaction.date),
+  )
+  if (colors.includes('red')) return 'red'
+  if (colors.every((color) => color === 'green')) return 'green'
+  return 'yellow'
+}
+
+function getFreshnessLabel(color: FreshnessColor): string {
+  if (color === 'green') return 'עודכן במהלך 90 הימים האחרונים'
+  if (color === 'yellow') return 'עודכן לפני 91 עד 180 ימים'
+  return 'לא עודכן במשך יותר מ-180 ימים'
+}
+
+function getGroupFreshnessLabel(color: FreshnessColor): string {
+  if (color === 'green') return 'כל התנועות בקטגוריה עודכנו במהלך 90 הימים האחרונים'
+  if (color === 'yellow') {
+    return 'יש בקטגוריה תנועות שלא עודכנו ב-90 הימים האחרונים, ואין תנועות שלא עודכנו מעל 180 ימים'
+  }
+  return 'יש בקטגוריה תנועה שלא עודכנה במשך יותר מ-180 ימים'
+}
 
 interface TransactionsPanelProps {
   transactions: DisplayTransaction[]
@@ -126,6 +151,7 @@ export default function TransactionsPanel({
             label: 'הכנסות',
             transactions: incomeTransactions,
             total: incomeTransactions.reduce((sum, transaction) => sum + transaction.amount, 0),
+            freshness: getGroupFreshnessColor(incomeTransactions),
           }]
         : []),
       ...expenseGroups.flatMap((group) => {
@@ -136,6 +162,7 @@ export default function TransactionsPanel({
               label: group.name,
               transactions: groupTransactions,
               total: groupTransactions.reduce((sum, transaction) => sum + transaction.amount, 0),
+              freshness: getGroupFreshnessColor(groupTransactions),
             }]
           : []
       }),
@@ -282,7 +309,12 @@ export default function TransactionsPanel({
                           onClick={() => toggleGroup(group.key)}
                         >
                           <Icon name="chevron-down" size={15} />
-                          <span>{group.label}</span>
+                          <span
+                            className={`transaction-group-label freshness-${group.freshness}`}
+                            title={getGroupFreshnessLabel(group.freshness)}
+                          >
+                            {group.label}
+                          </span>
                           <small>{group.transactions.length} תנועות</small>
                           <small className="transaction-group-total">סה״כ {formatMoney(group.total)}</small>
                         </button>
@@ -344,6 +376,9 @@ function TransactionRow({
     (transaction.type === 'income'
       ? transaction.category
       : transaction.subcategory ?? (transaction.mainCategory ? transaction.category : ''))
+  const updateDate = transaction.updatedAt ?? transaction.createdAt ?? transaction.date
+  const freshnessColor = getUpdateFreshnessColor(updateDate)
+  const freshnessLabel = getFreshnessLabel(freshnessColor)
 
   return (
     <tr>
@@ -353,7 +388,11 @@ function TransactionRow({
             {transaction.type === 'income' ? <IncomeSymbol /> : <ExpenseSymbol />}
           </span>
           <div>
-            {rowDescription && <strong>{rowDescription}</strong>}
+            {rowDescription && (
+              <strong className={`freshness-${freshnessColor}`} title={freshnessLabel}>
+                {rowDescription}
+              </strong>
+            )}
             {transaction.recurring && <small className="recurring-label">חודשי</small>}
           </div>
         </div>
@@ -373,7 +412,7 @@ function TransactionRow({
       <td>
         <div className="updated-date-cell">
           <span className="transaction-date">
-            {formatDate(transaction.updatedAt ?? transaction.createdAt ?? transaction.date)}
+            {formatDate(updateDate)}
           </span>
           <button
             className="icon-button row-action updated-date-action"

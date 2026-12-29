@@ -146,6 +146,20 @@ export function formatDate(date: string): string {
   )
 }
 
+export function getUpdateFreshnessColor(
+  updatedAt: string,
+  today = new Date(),
+): 'green' | 'yellow' | 'red' {
+  const [updatedYear, updatedMonth, updatedDay] = updatedAt.split('-').map(Number)
+  const updatedTime = Date.UTC(updatedYear, updatedMonth - 1, updatedDay)
+  const todayTime = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())
+  const daysSinceUpdate = Math.max(0, Math.floor((todayTime - updatedTime) / 86_400_000))
+
+  if (daysSinceUpdate <= 90) return 'green'
+  if (daysSinceUpdate <= 180) return 'yellow'
+  return 'red'
+}
+
 export function getMonthTransactions(transactions: Transaction[], month: Date): DisplayTransaction[] {
   const selectedKey = monthKey(month)
   const lastDay = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
