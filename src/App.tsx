@@ -202,15 +202,16 @@ function App() {
   }
 
   function deleteTransaction(transaction: DisplayTransaction) {
-    if (transaction.recurring) {
-      setDeletingTransaction(transaction)
-      return
-    }
-    if (!window.confirm('למחוק את התנועה הזו? לא ניתן לשחזר אותה.')) return
+    setDeletingTransaction(transaction)
+  }
+
+  function deleteSingleTransaction() {
+    if (!deletingTransaction) return
     updateData((current) => ({
       ...current,
-      transactions: current.transactions.filter((entry) => entry.id !== transaction.id),
+      transactions: current.transactions.filter((entry) => entry.id !== deletingTransaction.id),
     }))
+    setDeletingTransaction(null)
     announce('התנועה נמחקה.')
   }
 
@@ -510,6 +511,7 @@ function App() {
           transaction={deletingTransaction}
           monthLabel={monthLabel(selectedMonth)}
           onClose={() => setDeletingTransaction(null)}
+          onDeleteSingle={deleteSingleTransaction}
           onDeleteFromMonth={deleteRecurringFromMonth}
           onDeleteEntireSeries={deleteEntireRecurringSeries}
         />
