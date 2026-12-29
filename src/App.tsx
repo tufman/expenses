@@ -6,10 +6,12 @@ import { Icon } from './components/Icons'
 import SummaryCards from './components/SummaryCards'
 import TransactionModal from './components/TransactionModal'
 import TransactionsPanel from './components/TransactionsPanel'
+import DeleteTransactionDialog from './components/DeleteTransactionDialog'
 import {
   DEFAULT_CATEGORIES,
   STORAGE_KEY,
   applyRecurringEdit,
+  applyRecurringDeleteFromMonth,
   backupFileName,
   downloadFile,
   getExpenseCategoryGroups,
@@ -48,6 +50,7 @@ function App() {
   const [showForm, setShowForm] = useState(false)
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null)
   const [editingOccurrenceDate, setEditingOccurrenceDate] = useState<string | null>(null)
+  const [deletingTransaction, setDeletingTransaction] = useState<DisplayTransaction | null>(null)
   const [notice, setNotice] = useState<string | null>(initial.error)
   const [noticeKind, setNoticeKind] = useState<'error' | 'success'>('error')
   const importInput = useRef<HTMLInputElement>(null)
@@ -199,19 +202,43 @@ function App() {
   }
 
   function deleteTransaction(transaction: DisplayTransaction) {
-    const message = transaction.recurring
-      ? 'למחוק את התנועה החוזרת ואת כל ההופעות שלה?'
-      : 'למחוק את התנועה הזו? לא ניתן לשחזר אותה.'
-    if (!window.confirm(message)) return
+    if (transaction.recurring) {
+      setDeletingTransaction(transaction)
+      return
+    }
+    if (!window.confirm('למחוק את התנועה הזו? לא ניתן לשחזר אותה.')) return
+    updateData((current) => ({
+      ...current,
+      transactions: current.transactions.filter((entry) => entry.id !== transaction.id),
+    }))
+    announce('התנועה נמחקה.')
+  }
+
+  function deleteRecurringFromMonth() {
+    if (!deletingTransaction) return
+    updateData((current) => ({
+      ...current,
+      transactions: applyRecurringDeleteFromMonth(
+        current.transactions,
+        deletingTransaction,
+        selectedMonth,
+      ),
+    }))
+    setDeletingTransaction(null)
+    announce(`התנועה נמחקה החל מחודש ${monthLabel(selectedMonth)}.`)
+  }
+
+  function deleteEntireRecurringSeries() {
+    if (!deletingTransaction) return
+    const seriesId = deletingTransaction.seriesId ?? deletingTransaction.id
     updateData((current) => ({
       ...current,
       transactions: current.transactions.filter(
-        (entry) =>
-          entry.id !== transaction.id &&
-          (!transaction.recurring || entry.seriesId !== (transaction.seriesId ?? transaction.id)),
+        (entry) => entry.id !== deletingTransaction.id && entry.seriesId !== seriesId,
       ),
     }))
-    announce('התנועה נמחקה.')
+    setDeletingTransaction(null)
+    announce('כל הופעות התנועה החוזרת נמחקו.')
   }
 
   function categoriesForType(type: TransactionType): string[] {
@@ -476,6 +503,15 @@ function App() {
           onAddCategory={addCustomCategory}
           onAddExpenseCategory={addCustomExpenseCategory}
           onError={(message) => announce(message, 'error')}
+        />
+      )}
+      {deletingTransaction && (
+        <DeleteTransactionDialog
+          transaction={deletingTransaction}
+          monthLabel={monthLabel(selectedMonth)}
+          onClose={() => setDeletingTransaction(null)}
+          onDeleteFromMonth={deleteRecurringFromMonth}
+          onDeleteEntireSeries={deleteEntireRecurringSeries}
         />
       )}
     </div>

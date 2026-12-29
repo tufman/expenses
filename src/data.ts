@@ -235,6 +235,33 @@ export function applyRecurringEdit(
   return result
 }
 
+export function applyRecurringDeleteFromMonth(
+  transactions: Transaction[],
+  previous: Transaction,
+  month: Date,
+): Transaction[] {
+  const selectedMonth = monthKey(month)
+  const previousMonth = monthKey(shiftMonth(month, -1))
+  const seriesId = previous.seriesId ?? previous.id
+
+  return transactions.flatMap((transaction) => {
+    if (transaction.id !== previous.id && transaction.seriesId !== seriesId) {
+      return [transaction]
+    }
+
+    const transactionMonth = transaction.date.slice(0, 7)
+    if (transactionMonth >= selectedMonth) {
+      return []
+    }
+
+    if (!transaction.endMonth || transaction.endMonth >= selectedMonth) {
+      return [{ ...transaction, seriesId, endMonth: previousMonth }]
+    }
+
+    return [{ ...transaction, seriesId }]
+  })
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }

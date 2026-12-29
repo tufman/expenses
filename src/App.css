@@ -1198,6 +1198,56 @@ p {
   animation: modal-in 160ms ease;
 }
 
+.delete-transaction-dialog {
+  width: min(100%, 460px);
+}
+
+.delete-dialog-description {
+  margin: 0 0 14px;
+  color: var(--muted);
+}
+
+.delete-options {
+  display: grid;
+  gap: 10px;
+}
+
+.delete-option {
+  width: 100%;
+  min-height: 68px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ink);
+  background: var(--surface);
+  cursor: pointer;
+  text-align: right;
+}
+
+.delete-option:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.delete-option span {
+  display: grid;
+  gap: 3px;
+}
+
+.delete-option small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.delete-option-danger {
+  color: var(--danger);
+  border-color: rgb(213 75 75 / 35%);
+}
+
 .modal-heading {
   margin-bottom: 22px;
   display: flex;
