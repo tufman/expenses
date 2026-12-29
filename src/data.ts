@@ -30,6 +30,20 @@ export const DEFAULT_EXPENSE_CATEGORIES: ExpenseCategoryGroup[] = [
   { name: 'סלולארי', subcategories: ['תוכניות מיה וילדים'] },
 ]
 
+const CHILD_SAVINGS_GROUP_NAMES = new Set(['חסכון ילדים', 'חיסכון ילדים'])
+const CHILD_SAVINGS_SUBCATEGORIES = new Set(
+  DEFAULT_EXPENSE_CATEGORIES.find((group) => CHILD_SAVINGS_GROUP_NAMES.has(group.name))?.subcategories ?? [],
+)
+
+export function isChildSavingsInvestmentCategory(
+  mainCategory: string | undefined,
+  subcategory: string,
+): boolean {
+  return mainCategory
+    ? CHILD_SAVINGS_GROUP_NAMES.has(mainCategory)
+    : CHILD_SAVINGS_SUBCATEGORIES.has(subcategory)
+}
+
 export const EMPTY_DATA: AppData = {
   transactions: [],
   customCategories: { income: [], expense: [] },
@@ -305,6 +319,8 @@ function isTransaction(value: unknown): value is Transaction {
     (value.amountCalculation === undefined || isAmountCalculation(value.amountCalculation)) &&
     (value.amountExpression === undefined ||
       (typeof value.amountExpression === 'string' && value.amountExpression.trim().length > 0)) &&
+    (value.isInvestment === undefined || typeof value.isInvestment === 'boolean') &&
+    (value.isInvestment !== true || value.type === 'expense') &&
     typeof value.category === 'string' &&
     (value.paymentMethod === undefined ||
       (value.type === 'expense' &&
@@ -439,11 +455,25 @@ export function validateAppData(value: unknown): AppData {
   }
 
   const transactions = value.transactions.map((transaction) => {
-    if (!transaction.amountExpression) return transaction
-    const { amountExpression, ...current } = transaction
-    return current.amountCalculation
-      ? current
-      : { ...current, amountCalculation: { mode: 'equation' as const, input: amountExpression } }
+    let current = transaction
+    if (transaction.amountExpression) {
+      const { amountExpression, ...withoutLegacyExpression } = transaction
+      current = withoutLegacyExpression.amountCalculation
+        ? withoutLegacyExpression
+        : {
+            ...withoutLegacyExpression,
+            amountCalculation: { mode: 'equation' as const, input: amountExpression },
+          }
+    }
+
+    const subcategory = current.subcategory ?? current.category
+    const isLegacyChildSavingsInvestment = current.type === 'expense' && (
+      CHILD_SAVINGS_GROUP_NAMES.has(current.mainCategory ?? '') ||
+      (!current.mainCategory && CHILD_SAVINGS_SUBCATEGORIES.has(subcategory))
+    )
+    return current.isInvestment === undefined && isLegacyChildSavingsInvestment
+      ? { ...current, isInvestment: true }
+      : current
   })
 
   return {
@@ -485,12 +515,13 @@ function csvCell(value: string): string {
 }
 
 export function transactionsToCsv(transactions: Transaction[]): string {
-  const header = ['תאריך', 'סוג', 'סכום בש"ח', 'קטגוריה', 'אמצעי תשלום', 'תיאור', 'חוזר מדי חודש']
+  const header = ['תאריך', 'סוג', 'סכום בש"ח', 'קטגוריה', 'סיווג', 'אמצעי תשלום', 'תיאור', 'חוזר מדי חודש']
   const rows = transactions.map((transaction) => [
     transaction.date,
     transaction.type === 'income' ? 'הכנסה' : 'הוצאה',
     (transaction.amount / 100).toFixed(2),
     transactionCategoryLabel(transaction),
+    transaction.type === 'expense' ? transaction.isInvestment ? 'השקעה' : 'הוצאה שוטפת' : '',
     transaction.paymentMethod === 'cash' ? 'מזומן' : transaction.paymentMethod === 'credit' ? 'אשראי' : '',
     transaction.description,
     transaction.recurring ? 'כן' : 'לא',

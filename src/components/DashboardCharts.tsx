@@ -17,6 +17,7 @@ interface MonthTrend {
   label: string
   income: number
   expenses: number
+  investments: number
 }
 
 interface CategoryTotal {
@@ -177,9 +178,9 @@ export default function DashboardCharts({
           </div>
           <span className="panel-icon"><TrendIcon /></span>
         </div>
-        {trends.some((month) => month.income || month.expenses) ? (
+        {trends.some((month) => month.income || month.expenses || month.investments) ? (
           <>
-            <div className="trend-chart" role="img" aria-label="השוואת הכנסות והוצאות לאורך ששת החודשים האחרונים">
+            <div className="trend-chart" role="img" aria-label="השוואת הכנסות, הוצאות והשקעות לאורך ששת החודשים האחרונים">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={trends} margin={{ top: 5, right: 0, left: 0, bottom: 0 }} barGap={5}>
                   <CartesianGrid stroke="var(--border)" strokeDasharray="3 4" vertical={false} />
@@ -204,12 +205,14 @@ export default function DashboardCharts({
                   />
                   <Bar dataKey="income" name="הכנסות" fill="var(--success)" radius={[4, 4, 0, 0]} />
                   <Bar dataKey="expenses" name="הוצאות" fill="var(--bar-expense)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="investments" name="השקעות" fill="var(--purple)" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
             <div className="chart-legend">
               <span><i className="legend-dot income-dot" /> הכנסות</span>
               <span><i className="legend-dot expense-dot" /> הוצאות</span>
+              <span><i className="legend-dot investment-dot" /> השקעות</span>
             </div>
           </>
         ) : (

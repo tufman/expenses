@@ -355,6 +355,7 @@ function TransactionRow({
       <td>
         <div className="transaction-category-cell">
           {rowCategory && <span className="category-pill">{rowCategory}</span>}
+          {transaction.isInvestment && <small className="investment-label">השקעה</small>}
           {transaction.paymentMethod && (
             <small className="payment-method-label">
               {transaction.paymentMethod === 'cash' ? 'מזומן' : 'אשראי'}
@@ -376,7 +377,7 @@ function TransactionRow({
           </span>
         )}
       </td>
-      <td className={`transaction-amount ${transaction.type}`}>
+      <td className={`transaction-amount ${transaction.isInvestment ? 'investment' : transaction.type}`}>
         {transaction.type === 'income' ? '+' : '−'}{formatMoney(transaction.amount)}
       </td>
       <td>

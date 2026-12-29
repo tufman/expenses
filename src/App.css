@@ -253,7 +253,7 @@ p {
 
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 16px;
   margin-bottom: 18px;
 }
@@ -334,6 +334,11 @@ p {
   background: var(--purple-soft);
 }
 
+.kpi-investment .kpi-icon {
+  color: var(--purple);
+  background: var(--purple-soft);
+}
+
 .kpi-income .kpi-value,
 .transaction-amount.income {
   color: var(--success);
@@ -345,6 +350,11 @@ p {
 }
 
 .kpi-saving .kpi-value {
+  color: var(--purple);
+}
+
+.kpi-investment .kpi-value,
+.transaction-amount.investment {
   color: var(--purple);
 }
 
@@ -1051,6 +1061,12 @@ p {
   font-size: 9px;
 }
 
+.investment-label {
+  color: var(--purple);
+  font-size: 9px;
+  font-weight: 600;
+}
+
 .transaction-date {
   color: var(--muted) !important;
 }
@@ -1076,6 +1092,14 @@ p {
 
 .type-label.expense i {
   background: var(--danger);
+}
+
+.type-label.investment {
+  color: var(--purple);
+}
+
+.investment-dot {
+  background: var(--purple);
 }
 
 .transaction-amount {

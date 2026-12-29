@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { DEFAULT_CATEGORIES, formatMoney, localDateString } from '../data'
+import { DEFAULT_CATEGORIES, formatMoney, isChildSavingsInvestmentCategory, localDateString } from '../data'
 import type { AmountCalculation, ExpenseCategoryGroup, ExpensePaymentMethod, Transaction, TransactionType } from '../types'
 import { Icon } from './Icons'
 
@@ -111,6 +111,7 @@ interface TransactionForm {
   mainCategory: string
   subcategory: string
   paymentMethod: ExpensePaymentMethod | ''
+  isInvestment: boolean
   date: string
   description: string
   recurring: boolean
@@ -142,6 +143,7 @@ function emptyForm(
     mainCategory: type === 'expense' ? firstGroup?.name ?? '' : '',
     subcategory: type === 'expense' ? firstSubcategory : '',
     paymentMethod: type === 'expense' ? 'credit' : '',
+    isInvestment: false,
     date: localDateString(new Date()),
     description: '',
     recurring: type === 'expense',
@@ -168,6 +170,13 @@ function initialForm(
       ? ''
       : transaction.subcategory ?? transaction.category,
     paymentMethod: transaction.type === 'expense' ? transaction.paymentMethod ?? '' : '',
+    isInvestment: transaction.type === 'expense' && (
+      transaction.isInvestment ??
+      isChildSavingsInvestmentCategory(
+        transaction.mainCategory,
+        transaction.subcategory ?? transaction.category,
+      )
+    ),
     date: occurrenceDate ?? transaction.date,
     description: transaction.description,
     recurring: transaction.recurring,
@@ -250,6 +259,7 @@ export default function TransactionModal({
       ...(form.type === 'expense' && form.paymentMethod
         ? { paymentMethod: form.paymentMethod }
         : {}),
+      ...(form.type === 'expense' ? { isInvestment: form.isInvestment } : {}),
       date: form.date,
       description: form.description.trim(),
       recurring: form.recurring,
@@ -296,6 +306,7 @@ export default function TransactionModal({
         category: firstSubcategory,
         mainCategory: firstGroup?.name ?? '',
         subcategory: firstSubcategory,
+        isInvestment: isChildSavingsInvestmentCategory(firstGroup?.name, firstSubcategory),
         paymentMethod: current.type === 'expense' ? current.paymentMethod : '',
       }))
     } else {
@@ -306,6 +317,7 @@ export default function TransactionModal({
         mainCategory: '',
         subcategory: '',
         paymentMethod: '',
+        isInvestment: false,
       }))
     }
   }
@@ -402,7 +414,13 @@ export default function TransactionModal({
                     onChange={(event) => {
                       const mainCategory = event.target.value
                       const subcategory = availableExpenseCategories.find((group) => group.name === mainCategory)?.subcategories[0] ?? ''
-                      setForm((current) => ({ ...current, mainCategory, subcategory, category: subcategory }))
+                      setForm((current) => ({
+                        ...current,
+                        mainCategory,
+                        subcategory,
+                        category: subcategory,
+                        isInvestment: isChildSavingsInvestmentCategory(mainCategory, subcategory),
+                      }))
                       setExpenseMainSelection(mainCategory)
                     }}
                     required
@@ -422,6 +440,7 @@ export default function TransactionModal({
                       ...current,
                       category: event.target.value,
                       subcategory: event.target.value,
+                      isInvestment: isChildSavingsInvestmentCategory(current.mainCategory, event.target.value),
                     }))}
                     required
                   >
@@ -467,6 +486,20 @@ export default function TransactionModal({
                 <option value="cash">מזומן</option>
                 <option value="credit">אשראי</option>
               </select>
+            </label>
+          )}
+          {form.type === 'expense' && (
+            <label className="checkbox-field">
+              <input
+                type="checkbox"
+                checked={form.isInvestment}
+                onChange={(event) => setForm((current) => ({ ...current, isInvestment: event.target.checked }))}
+              />
+              <span className="custom-checkbox"><Icon name="check" size={13} /></span>
+              <span>
+                <strong>סווג כהשקעה</strong>
+                <small>לא תיכלל בהוצאות החודשיות; תופחת מהיתרה הפנויה</small>
+              </span>
             </label>
           )}
           {form.type === 'expense' ? (

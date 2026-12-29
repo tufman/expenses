@@ -127,6 +127,7 @@ function BudgetProgress({
   const spent = transactions.reduce(
     (sum, transaction) =>
       transaction.type === 'expense' &&
+      !transaction.isInvestment &&
       (budget.category === null || transactionCategoryKey(transaction) === budget.category)
         ? sum + transaction.amount
         : sum,

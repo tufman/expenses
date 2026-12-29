@@ -75,10 +75,16 @@ function App() {
     0,
   )
   const totalExpenses = monthTransactions.reduce(
-    (total, transaction) => total + (transaction.type === 'expense' ? transaction.amount : 0),
+    (total, transaction) =>
+      total + (transaction.type === 'expense' && !transaction.isInvestment ? transaction.amount : 0),
     0,
   )
-  const netBalance = totalIncome - totalExpenses
+  const totalInvestments = monthTransactions.reduce(
+    (total, transaction) =>
+      total + (transaction.type === 'expense' && transaction.isInvestment ? transaction.amount : 0),
+    0,
+  )
+  const netBalance = totalIncome - totalExpenses - totalInvestments
   const savingsRate = totalIncome > 0 ? (netBalance / totalIncome) * 100 : 0
   const expenseCategoryGroups = getExpenseCategoryGroups(data.customExpenseCategories)
   const legacyExpenseCategories = [
@@ -96,7 +102,7 @@ function App() {
   const categoryTotals = useMemo(() => {
     const totals = new Map<string, { category: string; mainCategory: string; amount: number }>()
     for (const transaction of monthTransactions) {
-      if (transaction.type === 'expense') {
+      if (transaction.type === 'expense' && !transaction.isInvestment) {
         const key = transactionCategoryKey(transaction)
         const total = totals.get(key)
         if (total) {
@@ -120,7 +126,14 @@ function App() {
         return {
           label: new Intl.DateTimeFormat('he-IL', { month: 'short' }).format(date),
           income: entries.reduce((sum, entry) => sum + (entry.type === 'income' ? entry.amount : 0), 0),
-          expenses: entries.reduce((sum, entry) => sum + (entry.type === 'expense' ? entry.amount : 0), 0),
+          expenses: entries.reduce(
+            (sum, entry) => sum + (entry.type === 'expense' && !entry.isInvestment ? entry.amount : 0),
+            0,
+          ),
+          investments: entries.reduce(
+            (sum, entry) => sum + (entry.type === 'expense' && entry.isInvestment ? entry.amount : 0),
+            0,
+          ),
         }
       }),
     [data.transactions, selectedMonth],
@@ -437,10 +450,12 @@ function App() {
         <SummaryCards
           income={totalIncome}
           expenses={totalExpenses}
+          investments={totalInvestments}
           balance={netBalance}
           savingsRate={savingsRate}
           incomeCount={monthTransactions.filter((entry) => entry.type === 'income').length}
-          expenseCount={monthTransactions.filter((entry) => entry.type === 'expense').length}
+          expenseCount={monthTransactions.filter((entry) => entry.type === 'expense' && !entry.isInvestment).length}
+          investmentCount={monthTransactions.filter((entry) => entry.type === 'expense' && entry.isInvestment).length}
         />
 
         <Suspense

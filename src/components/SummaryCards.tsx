@@ -5,19 +5,23 @@ import { ExpenseSymbol, Icon, IncomeSymbol, SavingsSymbol } from './Icons'
 interface SummaryCardsProps {
   income: number
   expenses: number
+  investments: number
   balance: number
   savingsRate: number
   incomeCount: number
   expenseCount: number
+  investmentCount: number
 }
 
 export default function SummaryCards({
   income,
   expenses,
+  investments,
   balance,
   savingsRate,
   incomeCount,
   expenseCount,
+  investmentCount,
 }: SummaryCardsProps) {
   return (
     <section className="kpi-grid" aria-label="סיכום חודשי">
@@ -36,9 +40,16 @@ export default function SummaryCards({
         icon={<ExpenseSymbol />}
       />
       <KpiCard
+        label="השקעות החודש"
+        amount={investments}
+        note={`${investmentCount} תנועות`}
+        tone="investment"
+        icon={<SavingsSymbol />}
+      />
+      <KpiCard
         label="יתרה נטו"
         amount={balance}
-        note={balance >= 0 ? 'נשארו לכם החודש' : 'ההוצאות גבוהות מההכנסות'}
+        note={balance >= 0 ? 'נשארו לכם החודש' : 'ההוצאות וההשקעות גבוהות מההכנסות'}
         tone={balance >= 0 ? 'balance' : 'expense'}
         icon={<Icon name="wallet" size={19} />}
       />
@@ -46,7 +57,7 @@ export default function SummaryCards({
         label="אחוז חיסכון"
         amount={null}
         value={`${Math.round(savingsRate)}%`}
-        note={income > 0 ? 'מההכנסה החודשית' : 'הוסיפו הכנסה לחישוב'}
+        note={income > 0 ? 'מההכנסה שנשאר פנוי אחרי הוצאות והשקעות' : 'הוסיפו הכנסה לחישוב'}
         tone="saving"
         icon={<SavingsSymbol />}
       />
@@ -66,7 +77,7 @@ function KpiCard({
   amount: number | null
   value?: string
   note: string
-  tone: 'income' | 'expense' | 'balance' | 'saving'
+  tone: 'income' | 'expense' | 'balance' | 'saving' | 'investment'
   icon: ReactNode
 }) {
   return (

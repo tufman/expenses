@@ -23,6 +23,7 @@ export interface Transaction {
   amountCalculation?: AmountCalculation
   /** Legacy field migrated to amountCalculation when loading saved data. */
   amountExpression?: string
+  isInvestment?: boolean
   category: string
   mainCategory?: string
   subcategory?: string
