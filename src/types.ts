@@ -29,6 +29,8 @@ export interface Transaction {
   subcategory?: string
   paymentMethod?: ExpensePaymentMethod
   date: string
+  createdAt?: string
+  updatedAt?: string
   description: string
   recurring: boolean
   seriesId?: string

@@ -181,6 +181,7 @@ export function applyRecurringEdit(
     const updated = {
       ...previous,
       ...values,
+      createdAt: previous.createdAt ?? previous.date,
       amountCalculation: values.amountCalculation,
       amountExpression: values.amountExpression,
       id: previous.id,
@@ -208,6 +209,7 @@ export function applyRecurringEdit(
         ...values,
         id: nextId,
         seriesId,
+        createdAt: transaction.createdAt ?? transaction.date,
         ...(transaction.endMonth ? { endMonth: transaction.endMonth } : {}),
       })
       continue
@@ -227,6 +229,7 @@ export function applyRecurringEdit(
       result.push({
         ...transaction,
         ...values,
+        createdAt: transaction.createdAt ?? transaction.date,
         amountCalculation: values.amountCalculation,
         amountExpression: values.amountExpression,
         id: transaction.id,
@@ -336,6 +339,10 @@ function isTransaction(value: unknown): value is Transaction {
         value.subcategory.length > 0)) &&
     typeof value.date === 'string' &&
     isValidDate(value.date) &&
+    (value.createdAt === undefined ||
+      (typeof value.createdAt === 'string' && isValidDate(value.createdAt))) &&
+    (value.updatedAt === undefined ||
+      (typeof value.updatedAt === 'string' && isValidDate(value.updatedAt))) &&
     typeof value.description === 'string' &&
     typeof value.recurring === 'boolean' &&
     isValidEndMonth(value)
@@ -476,8 +483,41 @@ export function validateAppData(value: unknown): AppData {
       : current
   })
 
+  const linkedTransactions = linkLegacyRecurringSegments(transactions)
+  const recurringCreationDates = new Map<string, string>()
+  const recurringSeriesIds = new Set<string>()
+  for (const transaction of linkedTransactions) {
+    if (!transaction.recurring) continue
+    const seriesId = transaction.seriesId ?? transaction.id
+    recurringSeriesIds.add(seriesId)
+    const earliestDate = recurringCreationDates.get(seriesId)
+    if (!earliestDate || transaction.date < earliestDate) {
+      recurringCreationDates.set(seriesId, transaction.date)
+    }
+  }
+
+  const normalizedTransactions = linkedTransactions.map((transaction) => {
+    if (!transaction.recurring) {
+      return {
+        ...transaction,
+        createdAt: transaction.createdAt ?? transaction.date,
+      }
+    }
+    const seriesId = transaction.seriesId ?? transaction.id
+    if (!recurringSeriesIds.has(seriesId)) return transaction
+    const hasLegacyUpdatedAt = !transaction.updatedAt
+    const creationDate = transaction.createdAt
+      ?? recurringCreationDates.get(seriesId)
+      ?? transaction.date
+    return {
+      ...transaction,
+      createdAt: creationDate,
+      ...(hasLegacyUpdatedAt ? { updatedAt: creationDate } : {}),
+    }
+  })
+
   return {
-    transactions: linkLegacyRecurringSegments(transactions),
+    transactions: normalizedTransactions,
     budgets: value.budgets,
     customCategories: { income, expense },
     customExpenseCategories,
@@ -515,9 +555,11 @@ function csvCell(value: string): string {
 }
 
 export function transactionsToCsv(transactions: Transaction[]): string {
-  const header = ['תאריך', 'סוג', 'סכום בש"ח', 'קטגוריה', 'סיווג', 'אמצעי תשלום', 'תיאור', 'חוזר מדי חודש']
+  const header = ['תאריך', 'נוצר בתאריך', 'עודכן בתאריך', 'סוג', 'סכום בש"ח', 'קטגוריה', 'סיווג', 'אמצעי תשלום', 'תיאור', 'חוזר מדי חודש']
   const rows = transactions.map((transaction) => [
     transaction.date,
+    transaction.createdAt ?? transaction.date,
+    transaction.updatedAt ?? transaction.createdAt ?? transaction.date,
     transaction.type === 'income' ? 'הכנסה' : 'הוצאה',
     (transaction.amount / 100).toFixed(2),
     transactionCategoryLabel(transaction),

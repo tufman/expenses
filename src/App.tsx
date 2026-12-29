@@ -18,6 +18,7 @@ import {
   getExpenseCategoryOptions,
   getMonthTransactions,
   loadAppData,
+  localDateString,
   monthKey,
   monthLabel,
   shiftMonth,
@@ -189,8 +190,16 @@ function App() {
       return
     }
     const transactionId = editingTransaction?.id ?? makeId()
-    const transaction = {
+    const today = localDateString(new Date())
+    const updatedValues = {
       ...values,
+      ...(editingTransaction
+        ? { createdAt: editingTransaction.createdAt ?? editingTransaction.date }
+        : { createdAt: today }),
+      updatedAt: today,
+    }
+    const transaction = {
+      ...updatedValues,
       id: transactionId,
       ...(values.recurring
         ? { seriesId: editingTransaction?.seriesId ?? editingTransaction?.id ?? transactionId }
@@ -203,7 +212,7 @@ function App() {
           ? applyRecurringEdit(
               current.transactions,
               editingTransaction,
-              values,
+              updatedValues,
               selectedMonth,
               makeId(),
             )

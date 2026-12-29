@@ -258,7 +258,8 @@ export default function TransactionsPanel({
               <tr>
                 <th>תיאור</th>
                 <th>קטגוריה</th>
-                <th>תאריך</th>
+                <th>נוצר בתאריך</th>
+                <th>עודכן בתאריך</th>
                 <th>סוג</th>
                 <th>חישוב</th>
                 <th className="amount-heading">סכום</th>
@@ -271,7 +272,7 @@ export default function TransactionsPanel({
                 return (
                   <Fragment key={group.key}>
                     <tr className="transaction-group-row">
-                      <th colSpan={7} scope="rowgroup">
+                      <th colSpan={8} scope="rowgroup">
                         <button
                           className="transaction-group-toggle"
                           type="button"
@@ -363,7 +364,8 @@ function TransactionRow({
           )}
         </div>
       </td>
-      <td className="transaction-date">{formatDate(transaction.date)}</td>
+      <td className="transaction-date">{formatDate(transaction.createdAt ?? transaction.date)}</td>
+      <td className="transaction-date">{formatDate(transaction.updatedAt ?? transaction.createdAt ?? transaction.date)}</td>
       <td>
         <span className={`type-label ${transaction.type}`}>
           <i />
