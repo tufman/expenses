@@ -39,6 +39,20 @@ const backupData = {
       isActive: true,
     },
   ],
+  providentFunds: [
+    {
+      id: 'imported-provident-fund',
+      name: 'קופת גמל מהגיבוי',
+      fundNumber: '000654',
+      managingBody: 'גוף מנהל',
+      accountHolder: 'בעל החשבון',
+      balanceAgorot: 123_456,
+      managementFeeBasisPoints: null,
+      eligibilityDate: null,
+      updatedAt: '2026-01-01',
+      notes: 'הערה מהגיבוי',
+    },
+  ],
 }
 
 test.beforeEach(async ({ page }) => {
@@ -103,7 +117,7 @@ test('imports a JSON backup and exports the imported data', async ({ page }) => 
 test('creates and persists a study fund in the pension-products view', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: 'מוצרים פנסיוניים' }).click()
-  await page.getByRole('button', { name: 'הוספת קרן השתלמות' }).click()
+  await page.getByRole('button', { name: 'הוספת מוצר פנסיוני' }).click()
 
   const dialog = page.getByRole('dialog', { name: 'הוספת קרן השתלמות' })
   await dialog.getByLabel(/^שם הקרן/).fill('קרן Playwright')
@@ -133,4 +147,41 @@ test('creates and persists a study fund in the pension-products view', async ({ 
   await page.getByRole('button', { name: 'מוצרים פנסיוניים' }).click()
   await page.getByRole('button', { name: 'הרחבת כל הקרנות' }).click()
   await expect(page.getByRole('row', { name: /קרן Playwright/ })).toBeVisible()
+})
+
+test('adds a provident fund with optional details from the shared form', async ({ page }) => {
+  await page.getByRole('button', { name: 'מוצרים פנסיוניים' }).click()
+  await page.getByRole('button', { name: 'הוספת מוצר פנסיוני' }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'הוספת קרן השתלמות' })
+  await dialog.getByLabel('סוג מוצר').selectOption('providentFund')
+  const providentDialog = page.getByRole('dialog', { name: 'הוספת קופת גמל' })
+  await providentDialog.getByLabel(/^שם הקופה/).fill('קופת Playwright')
+  await providentDialog.getByLabel(/^מספר הקופה/).fill('000987')
+  await providentDialog.getByLabel(/^הגוף המנהל/).fill('גוף בדיקה')
+  await providentDialog.getByLabel(/^שם בעל החשבון/).fill('בעל בדיקה')
+  await providentDialog.getByLabel(/^סכום/).fill('2345.67')
+  await providentDialog.getByLabel('טקסט חופשי').fill('הערה חופשית')
+  await providentDialog.getByRole('button', { name: 'שמירת קופת גמל' }).click()
+
+  const ownerGroup = page.getByRole('button', { name: /בעל בדיקה.*קופה אחת/ })
+  await expect(ownerGroup).toHaveAttribute('aria-expanded', 'false')
+  await ownerGroup.click()
+  await expect(page.getByRole('row', { name: /קופת Playwright/ })).toBeVisible()
+  await page.getByRole('button', { name: 'כיווץ כל קופות הגמל' }).click()
+  await expect(page.getByRole('row', { name: /קופת Playwright/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'הרחבת כל קופות הגמל' }).click()
+  await expect(page.getByRole('row', { name: /קופת Playwright/ })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'סך יתרת קופות הגמל' }))
+    .toContainText(/2,345\.67/)
+  const savedProvidentFunds = await page.evaluate(() => {
+    const data = localStorage.getItem('bayit-budget-data-v1')
+    return data ? JSON.parse(data).providentFunds : []
+  })
+  expect(savedProvidentFunds[0]).toMatchObject({
+    name: 'קופת Playwright',
+    managementFeeBasisPoints: null,
+    eligibilityDate: null,
+    notes: 'הערה חופשית',
+  })
 })

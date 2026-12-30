@@ -95,7 +95,7 @@ describe('app user flows', () => {
     render(<App />)
 
     await user.click(screen.getByRole('button', { name: 'מוצרים פנסיוניים' }))
-    await user.click(screen.getByRole('button', { name: 'הוספת קרן השתלמות' }))
+    await user.click(screen.getByRole('button', { name: 'הוספת מוצר פנסיוני' }))
 
     const dialog = screen.getByRole('dialog', { name: 'הוספת קרן השתלמות' })
     await user.type(within(dialog).getByLabelText(/^שם הקרן/), 'קרן בדיקה')
@@ -107,7 +107,7 @@ describe('app user flows', () => {
     fireEvent.change(within(dialog).getByLabelText(/^מועד זכאות/), {
       target: { value: '2030-06-01' },
     })
-    await user.click(within(dialog).getByRole('button', { name: 'שמירת קרן' }))
+    await user.click(within(dialog).getByRole('button', { name: 'שמירת קרן השתלמות' }))
 
     await user.click(screen.getByRole('button', { name: 'הרחבת כל הקרנות' }))
     expect(screen.getByRole('row', { name: /קרן בדיקה/ })).toBeInTheDocument()
@@ -127,7 +127,7 @@ describe('app user flows', () => {
     const editDialog = screen.getByRole('dialog', { name: 'עריכת קרן השתלמות' })
     await user.clear(within(editDialog).getByLabelText(/^סכום/))
     await user.type(within(editDialog).getByLabelText(/^סכום/), '999.99')
-    await user.click(within(editDialog).getByRole('button', { name: 'שמירת קרן' }))
+    await user.click(within(editDialog).getByRole('button', { name: 'שמירת קרן השתלמות' }))
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').studyFunds[0]).toMatchObject({
       balanceAgorot: 99_999,
       updatedAt: '2026-05-15',
@@ -135,9 +135,69 @@ describe('app user flows', () => {
 
     await user.click(screen.getByRole('button', { name: 'מחיקת קרן קרן בדיקה' }))
     const confirmation = screen.getByRole('alertdialog', { name: 'מחיקת קרן השתלמות' })
-    await user.click(within(confirmation).getByRole('button', { name: 'מחיקת הקרן' }))
+    await user.click(within(confirmation).getByRole('button', { name: 'מחיקת קרן השתלמות' }))
     expect(screen.queryByRole('row', { name: /קרן בדיקה/ })).not.toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').studyFunds).toEqual([])
+  })
+
+  it('adds a provident fund from the shared product form with optional details', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'מוצרים פנסיוניים' }))
+    await user.click(screen.getByRole('button', { name: 'הוספת מוצר פנסיוני' }))
+    const dialog = screen.getByRole('dialog', { name: 'הוספת קרן השתלמות' })
+    await user.selectOptions(within(dialog).getByLabelText('סוג מוצר'), 'providentFund')
+
+    await user.type(within(dialog).getByLabelText(/^שם הקופה/), 'קופת בדיקה')
+    await user.type(within(dialog).getByLabelText(/^מספר הקופה/), '000789')
+    await user.type(within(dialog).getByLabelText(/^הגוף המנהל/), 'גוף מנהל')
+    await user.type(within(dialog).getByLabelText(/^שם בעל החשבון/), 'בעל החשבון')
+    await user.type(within(dialog).getByLabelText(/^סכום/), '2345.67')
+    await user.type(within(dialog).getByLabelText('טקסט חופשי'), 'הערה לקופה')
+    await user.click(within(dialog).getByRole('button', { name: 'שמירת קופת גמל' }))
+
+    const ownerGroup = screen.getByRole('button', { name: /בעל החשבון.*קופה אחת/ })
+    expect(ownerGroup).toHaveAttribute('aria-expanded', 'false')
+    await user.click(screen.getByRole('button', { name: 'הרחבת כל קופות הגמל' }))
+    expect(ownerGroup).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('row', { name: /קופת בדיקה/ })).toBeInTheDocument()
+    const savedFund = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').providentFunds[0]
+    expect(savedFund).toMatchObject({
+      fundNumber: '000789',
+      balanceAgorot: 234_567,
+      managementFeeBasisPoints: null,
+      eligibilityDate: null,
+      updatedAt: '2026-05-15',
+      notes: 'הערה לקופה',
+    })
+    const balanceSummary = screen.getByRole('region', { name: 'סך יתרת קופות הגמל' })
+    expect(within(balanceSummary).getByText(/2,345\.67/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'כיווץ כל קופות הגמל' }))
+    expect(screen.queryByRole('row', { name: /קופת בדיקה/ })).not.toBeInTheDocument()
+    await user.click(ownerGroup)
+    expect(screen.getByRole('row', { name: /קופת בדיקה/ })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'עריכת קופת גמל קופת בדיקה' }))
+    const editDialog = screen.getByRole('dialog', { name: 'עריכת קופת גמל' })
+    await user.clear(within(editDialog).getByLabelText(/^סכום/))
+    await user.type(within(editDialog).getByLabelText(/^סכום/), '3000')
+    await user.clear(within(editDialog).getByLabelText('טקסט חופשי'))
+    await user.type(within(editDialog).getByLabelText('טקסט חופשי'), 'הערה מעודכנת')
+    await user.click(within(editDialog).getByRole('button', { name: 'שמירת קופת גמל' }))
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').providentFunds[0]).toMatchObject({
+      balanceAgorot: 300_000,
+      managementFeeBasisPoints: null,
+      eligibilityDate: null,
+      notes: 'הערה מעודכנת',
+    })
+
+    await user.click(screen.getByRole('button', { name: 'מחיקת קופת גמל קופת בדיקה' }))
+    const confirmation = screen.getByRole('alertdialog', { name: 'מחיקת קופת גמל' })
+    await user.click(within(confirmation).getByRole('button', { name: 'מחיקת קופת גמל' }))
+    expect(screen.queryByRole('row', { name: /קופת בדיקה/ })).not.toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').providentFunds).toEqual([])
   })
 
   it('allows one active fund per account holder and changes it from the edit form', async () => {
@@ -187,14 +247,14 @@ describe('app user flows', () => {
     await user.click(screen.getByRole('button', { name: 'עריכת קרן קרן שנייה' }))
     const editDialog = screen.getByRole('dialog', { name: 'עריכת קרן השתלמות' })
     await user.click(within(editDialog).getByRole('checkbox', { name: /סימון כקרן הפעילה/ }))
-    await user.click(within(editDialog).getByRole('button', { name: 'שמירת קרן' }))
+    await user.click(within(editDialog).getByRole('button', { name: 'שמירת קרן השתלמות' }))
     const savedFunds = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').studyFunds
     expect(savedFunds.find((fund: StudyFund) => fund.id === staleStudyFund.id).isActive).toBe(false)
     expect(savedFunds.find((fund: StudyFund) => fund.id === secondFund.id).isActive).toBe(true)
 
     await user.click(screen.getByRole('button', { name: 'מחיקת קרן קרן שנייה' }))
     const confirmation = screen.getByRole('alertdialog', { name: 'מחיקת קרן השתלמות' })
-    await user.click(within(confirmation).getByRole('button', { name: 'מחיקת הקרן' }))
+    await user.click(within(confirmation).getByRole('button', { name: 'מחיקת קרן השתלמות' }))
 
     const remainingFunds = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').studyFunds
     expect(remainingFunds).toHaveLength(2)
@@ -228,7 +288,7 @@ describe('app user flows', () => {
     render(<App />)
 
     await user.click(screen.getByRole('button', { name: 'מוצרים פנסיוניים' }))
-    await user.click(screen.getByRole('button', { name: 'הוספת קרן השתלמות' }))
+    await user.click(screen.getByRole('button', { name: 'הוספת מוצר פנסיוני' }))
     const dialog = screen.getByRole('dialog', { name: 'הוספת קרן השתלמות' })
     await user.type(within(dialog).getByLabelText(/^שם הקרן/), 'קרן בדיקה')
     await user.type(within(dialog).getByLabelText(/^מספר הקרן/), '123')
@@ -239,7 +299,7 @@ describe('app user flows', () => {
     fireEvent.change(within(dialog).getByLabelText(/^מועד זכאות/), {
       target: { value: '2030-06-01' },
     })
-    await user.click(within(dialog).getByRole('button', { name: 'שמירת קרן' }))
+    await user.click(within(dialog).getByRole('button', { name: 'שמירת קרן השתלמות' }))
 
     expect(within(dialog).getByRole('alert')).toHaveTextContent('יש להזין סכום תקין')
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
@@ -248,7 +308,7 @@ describe('app user flows', () => {
     await user.type(within(dialog).getByLabelText(/^סכום/), '100')
     await user.clear(within(dialog).getByLabelText(/^דמי ניהול מההפקדה/))
     await user.type(within(dialog).getByLabelText(/^דמי ניהול מההפקדה/), '100.01')
-    await user.click(within(dialog).getByRole('button', { name: 'שמירת קרן' }))
+    await user.click(within(dialog).getByRole('button', { name: 'שמירת קרן השתלמות' }))
 
     expect(within(dialog).getByRole('alert')).toHaveTextContent('דמי הניהול צריכים להיות בין 0% ל־100%')
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull()

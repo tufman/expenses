@@ -59,12 +59,38 @@ export interface StudyFund {
 
 export type StudyFundInput = Omit<StudyFund, 'id' | 'updatedAt'>
 
+export interface ProvidentFund {
+  id: string
+  name: string
+  fundNumber: string
+  managingBody: string
+  accountHolder: string
+  balanceAgorot: number
+  managementFeeBasisPoints: number | null
+  eligibilityDate: string | null
+  updatedAt: string
+  notes: string
+}
+
+export type ProvidentFundInput = Omit<ProvidentFund, 'id' | 'updatedAt'>
+
+export type PensionProductKind = 'studyFund' | 'providentFund'
+
+export type PensionProductRecord =
+  | { kind: 'studyFund'; fund: StudyFund }
+  | { kind: 'providentFund'; fund: ProvidentFund }
+
+export type PensionProductSubmission =
+  | { kind: 'studyFund'; values: StudyFundInput; existingFund: StudyFund | null }
+  | { kind: 'providentFund'; values: ProvidentFundInput; existingFund: ProvidentFund | null }
+
 export interface AppData {
   transactions: Transaction[]
   customCategories: Record<TransactionType, string[]>
   customExpenseCategories: ExpenseCategoryGroup[]
   budgets: Budget[]
   studyFunds: StudyFund[]
+  providentFunds: ProvidentFund[]
 }
 
 export interface DisplayTransaction extends Transaction {

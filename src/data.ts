@@ -5,6 +5,7 @@ import type {
   CategoryOption,
   DisplayTransaction,
   ExpenseCategoryGroup,
+  ProvidentFund,
   StudyFund,
   Transaction,
   TransactionType,
@@ -51,6 +52,7 @@ export const EMPTY_DATA: AppData = {
   customExpenseCategories: [],
   budgets: [],
   studyFunds: [],
+  providentFunds: [],
 }
 
 export function normalizeAccountHolder(accountHolder: string): string {
@@ -437,6 +439,38 @@ function isStudyFund(
   )
 }
 
+function isProvidentFund(value: unknown): value is ProvidentFund {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    value.id.length > 0 &&
+    typeof value.name === 'string' &&
+    value.name.trim().length > 0 &&
+    typeof value.fundNumber === 'string' &&
+    value.fundNumber.trim().length > 0 &&
+    typeof value.managingBody === 'string' &&
+    value.managingBody.trim().length > 0 &&
+    typeof value.accountHolder === 'string' &&
+    value.accountHolder.trim().length > 0 &&
+    typeof value.balanceAgorot === 'number' &&
+    Number.isSafeInteger(value.balanceAgorot) &&
+    value.balanceAgorot >= 0 &&
+    (
+      value.managementFeeBasisPoints === null ||
+      (
+        typeof value.managementFeeBasisPoints === 'number' &&
+        Number.isSafeInteger(value.managementFeeBasisPoints) &&
+        value.managementFeeBasisPoints >= 0 &&
+        value.managementFeeBasisPoints <= 10_000
+      )
+    ) &&
+    (value.eligibilityDate === null || (typeof value.eligibilityDate === 'string' && isValidDate(value.eligibilityDate))) &&
+    typeof value.updatedAt === 'string' &&
+    isValidDate(value.updatedAt) &&
+    typeof value.notes === 'string'
+  )
+}
+
 function linkLegacyRecurringSegments(transactions: Transaction[]): Transaction[] {
   const legacySegments = transactions.filter((transaction) => transaction.recurring && !transaction.seriesId)
   const successors = new Map<string, string[]>()
@@ -577,6 +611,13 @@ export function validateAppData(value: unknown): AppData {
     }
     activeOwners.add(ownerKey)
   }
+  const providentFunds = value.providentFunds === undefined ? [] : value.providentFunds
+  if (!Array.isArray(providentFunds) || !providentFunds.every(isProvidentFund)) {
+    throw new Error('קובץ הגיבוי מכיל קופות גמל לא תקינות.')
+  }
+  if (new Set(providentFunds.map((fund) => fund.id)).size !== providentFunds.length) {
+    throw new Error('קובץ הגיבוי מכיל מזהי קופות גמל כפולים.')
+  }
 
   const transactions = value.transactions.map((transaction) => {
     let current = transaction
@@ -639,6 +680,7 @@ export function validateAppData(value: unknown): AppData {
     customCategories: { income, expense },
     customExpenseCategories,
     studyFunds,
+    providentFunds,
   }
 }
 

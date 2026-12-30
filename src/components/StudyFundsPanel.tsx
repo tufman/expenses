@@ -1,5 +1,10 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { StudyFund, StudyFundInput } from '../types'
+import type {
+  PensionProductRecord,
+  PensionProductSubmission,
+  ProvidentFund,
+  StudyFund,
+} from '../types'
 import {
   formatDate,
   formatDateWithYear,
@@ -10,79 +15,89 @@ import {
   normalizeAccountHolder,
 } from '../data'
 import { Icon } from './Icons'
-import StudyFundModal from './StudyFundModal'
+import PensionProductModal from './PensionProductModal'
 
 interface StudyFundsPanelProps {
   funds: StudyFund[]
-  onSave: (values: StudyFundInput, existingFund: StudyFund | null) => void
-  onDelete: (fund: StudyFund) => void
+  providentFunds: ProvidentFund[]
+  onSave: (submission: PensionProductSubmission) => void
+  onDelete: (product: PensionProductRecord) => void
 }
 
-interface StudyFundGroup {
+interface AccountHolderGroup<T extends { accountHolder: string; balanceAgorot: number }> {
   key: string
   accountHolder: string
-  funds: StudyFund[]
+  funds: T[]
   balanceAgorot: number
+}
+
+function groupByAccountHolder<T extends { accountHolder: string; balanceAgorot: number }>(
+  funds: T[],
+): AccountHolderGroup<T>[] {
+  const groups = new Map<string, AccountHolderGroup<T>>()
+  for (const fund of funds) {
+    const key = normalizeAccountHolder(fund.accountHolder)
+    const group = groups.get(key) ?? {
+      key,
+      accountHolder: fund.accountHolder,
+      funds: [],
+      balanceAgorot: 0,
+    }
+    group.funds.push(fund)
+    group.balanceAgorot += fund.balanceAgorot
+    groups.set(key, group)
+  }
+  return [...groups.values()]
 }
 
 export default function StudyFundsPanel({
   funds,
+  providentFunds,
   onSave,
   onDelete,
 }: StudyFundsPanelProps) {
   const [showForm, setShowForm] = useState(false)
-  const [editingFund, setEditingFund] = useState<StudyFund | null>(null)
-  const [deletingFund, setDeletingFund] = useState<StudyFund | null>(null)
+  const [editingProduct, setEditingProduct] = useState<PensionProductRecord | null>(null)
+  const [deletingProduct, setDeletingProduct] = useState<PensionProductRecord | null>(null)
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set())
-  const tableScrollRef = useRef<HTMLDivElement>(null)
-  const fundGroups = useMemo(() => {
-    const groups = new Map<string, StudyFundGroup>()
-    for (const fund of funds) {
-      const key = normalizeAccountHolder(fund.accountHolder)
-      const group = groups.get(key) ?? {
-        key,
-        accountHolder: fund.accountHolder,
-        funds: [],
-        balanceAgorot: 0,
-      }
-      group.funds.push(fund)
-      group.balanceAgorot += fund.balanceAgorot
-      groups.set(key, group)
-    }
-    return [...groups.values()]
-  }, [funds])
+  const [expandedProvidentGroups, setExpandedProvidentGroups] = useState<Set<string>>(() => new Set())
+  const studyFundsTableRef = useRef<HTMLDivElement>(null)
+  const providentFundsTableRef = useRef<HTMLDivElement>(null)
+  const fundGroups = useMemo(() => groupByAccountHolder(funds), [funds])
+  const providentFundGroups = useMemo(
+    () => groupByAccountHolder(providentFunds),
+    [providentFunds],
+  )
   const allGroupsExpanded =
     fundGroups.length > 0 && fundGroups.every((group) => expandedGroups.has(group.key))
+  const allProvidentGroupsExpanded =
+    providentFundGroups.length > 0 &&
+    providentFundGroups.every((group) => expandedProvidentGroups.has(group.key))
 
   useLayoutEffect(() => {
-    const tableScroll = tableScrollRef.current
-    if (!tableScroll) return
-
     const alignToFirstColumn = () => {
-      tableScroll.scrollLeft = tableScroll.scrollWidth
+      for (const table of [studyFundsTableRef.current, providentFundsTableRef.current]) {
+        if (table) table.scrollLeft = table.scrollWidth
+      }
     }
     alignToFirstColumn()
     window.addEventListener('resize', alignToFirstColumn)
     return () => window.removeEventListener('resize', alignToFirstColumn)
-  }, [funds.length])
+  }, [funds.length, providentFunds.length])
 
   function openCreateForm() {
-    setEditingFund(null)
+    setEditingProduct(null)
     setShowForm(true)
   }
 
-  function openEditForm(fund: StudyFund) {
-    setEditingFund(fund)
+  function openEditForm(product: PensionProductRecord) {
+    setEditingProduct(product)
     setShowForm(true)
   }
 
-  function saveFund(values: StudyFundInput) {
-    onSave(values, editingFund)
+  function saveProduct(submission: PensionProductSubmission) {
+    onSave(submission)
     setShowForm(false)
-  }
-
-  function openDeleteConfirmation(fund: StudyFund) {
-    setDeletingFund(fund)
   }
 
   function toggleGroup(groupKey: string) {
@@ -94,174 +109,248 @@ export default function StudyFundsPanel({
     })
   }
 
+  function toggleProvidentGroup(groupKey: string) {
+    setExpandedProvidentGroups((current) => {
+      const next = new Set(current)
+      if (next.has(groupKey)) next.delete(groupKey)
+      else next.add(groupKey)
+      return next
+    })
+  }
+
+  const deletingProductName = deletingProduct?.kind === 'studyFund' ? 'קרן השתלמות' : 'קופת גמל'
+
   return (
     <>
-      <section className="panel study-funds-panel" aria-labelledby="study-funds-title">
+      <section className="panel study-funds-panel" aria-labelledby="pension-products-title">
         <div className="study-funds-heading">
           <div>
             <p className="eyebrow">המוצרים הפנסיוניים שלכם</p>
-            <h1 id="study-funds-title">קרנות השתלמות</h1>
-            <p>תמונת מצב עדכנית של הקרנות והזכאות למשיכה.</p>
+            <h1 id="pension-products-title">מוצרים פנסיוניים</h1>
+            <p>תמונת מצב עדכנית של קרנות ההשתלמות וקופות הגמל.</p>
           </div>
           <button className="button button-primary" type="button" onClick={openCreateForm}>
             <Icon name="plus" size={17} />
-            הוספת קרן השתלמות
+            הוספת מוצר פנסיוני
           </button>
         </div>
 
-        {funds.length > 0 && <StudyFundsBalanceGraph funds={funds} />}
-
-        {funds.length === 0 ? (
-          <div className="study-funds-empty">
-            <strong>עדיין לא הוספתם קרנות השתלמות</strong>
-            <p>הוסיפו קרן כדי לשמור את פרטיה ואת מועד הזכאות שלה.</p>
+        <section className="pension-product-section" aria-labelledby="study-funds-title">
+          <div className="pension-product-section-heading">
+            <h2 id="study-funds-title">קרנות השתלמות</h2>
           </div>
-        ) : (
-          <>
-            <div className="group-bulk-toggle-row">
-              <button
-                className="text-button group-bulk-toggle"
-                type="button"
-                aria-pressed={allGroupsExpanded}
-                onClick={() =>
-                  setExpandedGroups(
-                    allGroupsExpanded
-                      ? new Set()
-                      : new Set(fundGroups.map((group) => group.key)),
-                  )
-                }
-              >
-                <Icon name="chevron-down" size={14} />
-                {allGroupsExpanded ? 'כיווץ כל הקרנות' : 'הרחבת כל הקרנות'}
-              </button>
+          {funds.length > 0 && <StudyFundsBalanceGraph funds={funds} />}
+
+          {funds.length === 0 ? (
+            <div className="study-funds-empty">
+              <strong>עדיין לא הוספתם קרנות השתלמות</strong>
+              <p>אפשר להוסיף קרן השתלמות או קופת גמל מהכפתור למעלה.</p>
             </div>
-            <div className="study-funds-table-scroll" ref={tableScrollRef}>
-              <table className="study-funds-table" aria-label="קרנות השתלמות">
-                <thead>
-                  <tr>
-                    <th scope="col">שם בעל החשבון</th>
-                    <th scope="col">שם הקרן</th>
-                    <th scope="col">מספר הקרן</th>
-                    <th scope="col">גוף מנהל</th>
-                    <th scope="col">סכום</th>
-                    <th scope="col">דמי ניהול מההפקדה (% בשנה)</th>
-                    <th scope="col">מועד זכאות</th>
-                    <th scope="col">עודכן לאחרונה</th>
-                    <th scope="col"><span className="visually-hidden">פעולות</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {fundGroups.map((group) => {
-                    const isExpanded = expandedGroups.has(group.key)
-                    return (
-                      <Fragment key={group.key}>
-                        <tr className="study-fund-group-row">
-                          <th colSpan={9} scope="rowgroup">
-                            <button
-                              className="study-fund-group-toggle"
-                              type="button"
-                              aria-expanded={isExpanded}
-                              onClick={() => toggleGroup(group.key)}
-                            >
-                              <Icon name="chevron-down" size={15} />
-                              <span className="study-fund-group-name">{group.accountHolder}</span>
-                              <small>{group.funds.length === 1 ? 'קרן אחת' : `${group.funds.length} קרנות`}</small>
-                              <small className="study-fund-group-total">סה״כ {formatMoney(group.balanceAgorot)}</small>
-                            </button>
-                          </th>
-                        </tr>
-                        {isExpanded && group.funds.map((fund) => {
-                          const freshnessColor = getUpdateFreshnessColor(fund.updatedAt)
-                          const freshnessLabel = getUpdateFreshnessLabel(freshnessColor)
-                          return (
-                            <tr key={fund.id}>
-                              <th scope="row">{fund.accountHolder}</th>
-                              <td>
-                                <strong className={`study-fund-name freshness-${freshnessColor}`} title={freshnessLabel}>
-                                  {fund.name}
-                                </strong>
-                              </td>
-                              <td className="study-fund-number">
-                                <strong className={fund.isActive ? 'study-fund-number-value is-active' : 'study-fund-number-value'}>
-                                  {fund.fundNumber}
-                                </strong>
-                                {fund.isActive && <small className="study-fund-active-label">פעילה</small>}
-                              </td>
-                              <td>{fund.managingBody}</td>
-                              <td className="study-fund-balance">{formatMoney(fund.balanceAgorot)}</td>
-                              <td>{(fund.managementFeeBasisPoints / 100).toFixed(2)}%</td>
-                              <td>{formatDateWithYear(fund.eligibilityDate)}</td>
-                              <td>
-                                <div className="study-fund-updated-cell">
-                                  <div className="updated-date-cell">
-                                    <span className="transaction-date">{formatDate(fund.updatedAt)}</span>
-                                  </div>
-                                  <span className={`study-fund-freshness freshness-${freshnessColor}`}>
-                                    {freshnessLabel}
-                                  </span>
-                                </div>
-                              </td>
-                              <td>
-                                <div className="study-fund-actions">
-                                  <button
-                                    className="icon-button"
-                                    type="button"
-                                    onClick={() => openEditForm(fund)}
-                                    aria-label={`עריכת קרן ${fund.name}`}
-                                  >
-                                    <Icon name="edit" size={16} />
-                                  </button>
-                                  <button
-                                    className="icon-button danger-quiet"
-                                    type="button"
-                                    onClick={() => openDeleteConfirmation(fund)}
-                                    aria-label={`מחיקת קרן ${fund.name}`}
-                                  >
-                                    <Icon name="trash" size={16} />
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-                          )
-                        })}
-                      </Fragment>
+          ) : (
+            <>
+              <div className="group-bulk-toggle-row">
+                <button
+                  className="text-button group-bulk-toggle"
+                  type="button"
+                  aria-pressed={allGroupsExpanded}
+                  onClick={() =>
+                    setExpandedGroups(
+                      allGroupsExpanded
+                        ? new Set()
+                        : new Set(fundGroups.map((group) => group.key)),
                     )
-                  })}
-                </tbody>
-              </table>
+                  }
+                >
+                  <Icon name="chevron-down" size={14} />
+                  {allGroupsExpanded ? 'כיווץ כל הקרנות' : 'הרחבת כל הקרנות'}
+                </button>
+              </div>
+              <div className="study-funds-table-scroll" ref={studyFundsTableRef}>
+                <table className="study-funds-table" aria-label="קרנות השתלמות">
+                  <thead>
+                    <tr>
+                      <th scope="col">שם בעל החשבון</th>
+                      <th scope="col">שם הקרן</th>
+                      <th scope="col">מספר הקרן</th>
+                      <th scope="col">גוף מנהל</th>
+                      <th scope="col">סכום</th>
+                      <th scope="col">דמי ניהול מההפקדה (% בשנה)</th>
+                      <th scope="col">מועד זכאות</th>
+                      <th scope="col">עודכן לאחרונה</th>
+                      <th scope="col"><span className="visually-hidden">פעולות</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {fundGroups.map((group) => {
+                      const isExpanded = expandedGroups.has(group.key)
+                      return (
+                        <Fragment key={group.key}>
+                          <tr className="study-fund-group-row">
+                            <th colSpan={9} scope="rowgroup">
+                              <button
+                                className="study-fund-group-toggle"
+                                type="button"
+                                aria-expanded={isExpanded}
+                                onClick={() => toggleGroup(group.key)}
+                              >
+                                <Icon name="chevron-down" size={15} />
+                                <span className="study-fund-group-name">{group.accountHolder}</span>
+                                <small>{group.funds.length === 1 ? 'קרן אחת' : `${group.funds.length} קרנות`}</small>
+                                <small className="study-fund-group-total">סה״כ {formatMoney(group.balanceAgorot)}</small>
+                              </button>
+                            </th>
+                          </tr>
+                          {isExpanded && group.funds.map((fund) => (
+                            <StudyFundRow
+                              key={fund.id}
+                              fund={fund}
+                              onEdit={() => openEditForm({ kind: 'studyFund', fund })}
+                              onDelete={() => setDeletingProduct({ kind: 'studyFund', fund })}
+                            />
+                          ))}
+                        </Fragment>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </section>
+
+        <section className="pension-product-section provident-funds-section" aria-labelledby="provident-funds-title">
+          <div className="pension-product-section-heading">
+            <h2 id="provident-funds-title">קופות גמל</h2>
+          </div>
+          {providentFunds.length > 0 && (
+            <section
+              className="study-funds-summary"
+              aria-labelledby="provident-funds-summary-title"
+            >
+              <div className="study-funds-summary-total">
+                <h3 id="provident-funds-summary-title">סך יתרת קופות הגמל</h3>
+                <strong>
+                  {formatMoney(
+                    providentFunds.reduce((total, fund) => total + fund.balanceAgorot, 0),
+                  )}
+                </strong>
+              </div>
+            </section>
+          )}
+          {providentFunds.length === 0 ? (
+            <div className="study-funds-empty">
+              <strong>עדיין לא הוספתם קופות גמל</strong>
+              <p>הוסיפו קופה כדי לשמור את פרטיה ואת היתרה העדכנית.</p>
             </div>
-          </>
-        )}
+          ) : (
+            <>
+              <div className="group-bulk-toggle-row">
+                <button
+                  className="text-button group-bulk-toggle"
+                  type="button"
+                  aria-pressed={allProvidentGroupsExpanded}
+                  onClick={() =>
+                    setExpandedProvidentGroups(
+                      allProvidentGroupsExpanded
+                        ? new Set()
+                        : new Set(providentFundGroups.map((group) => group.key)),
+                    )
+                  }
+                >
+                  <Icon name="chevron-down" size={14} />
+                  {allProvidentGroupsExpanded ? 'כיווץ כל קופות הגמל' : 'הרחבת כל קופות הגמל'}
+                </button>
+              </div>
+              <div className="study-funds-table-scroll" ref={providentFundsTableRef}>
+                <table className="study-funds-table provident-funds-table" aria-label="קופות גמל">
+                  <thead>
+                    <tr>
+                      <th scope="col">שם בעל החשבון</th>
+                      <th scope="col">שם הקופה</th>
+                      <th scope="col">מספר הקופה</th>
+                      <th scope="col">גוף מנהל</th>
+                      <th scope="col">סכום</th>
+                      <th scope="col">דמי ניהול</th>
+                      <th scope="col">מועד זכאות</th>
+                      <th scope="col">עודכן לאחרונה</th>
+                      <th scope="col">טקסט חופשי</th>
+                      <th scope="col"><span className="visually-hidden">פעולות</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {providentFundGroups.map((group) => {
+                      const isExpanded = expandedProvidentGroups.has(group.key)
+                      return (
+                        <Fragment key={group.key}>
+                          <tr className="study-fund-group-row">
+                            <th colSpan={10} scope="rowgroup">
+                              <button
+                                className="study-fund-group-toggle"
+                                type="button"
+                                aria-expanded={isExpanded}
+                                onClick={() => toggleProvidentGroup(group.key)}
+                              >
+                                <Icon name="chevron-down" size={15} />
+                                <span className="study-fund-group-name">{group.accountHolder}</span>
+                                <small>
+                                  {group.funds.length === 1
+                                    ? 'קופה אחת'
+                                    : `${group.funds.length} קופות`}
+                                </small>
+                                <small className="study-fund-group-total">
+                                  סה״כ {formatMoney(group.balanceAgorot)}
+                                </small>
+                              </button>
+                            </th>
+                          </tr>
+                          {isExpanded && group.funds.map((fund) => (
+                            <ProvidentFundRow
+                              key={fund.id}
+                              fund={fund}
+                              onEdit={() => openEditForm({ kind: 'providentFund', fund })}
+                              onDelete={() => setDeletingProduct({ kind: 'providentFund', fund })}
+                            />
+                          ))}
+                        </Fragment>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </section>
       </section>
 
       {showForm && (
-        <StudyFundModal
-          key={editingFund?.id ?? 'new'}
-          fund={editingFund}
-          initiallyActive={editingFund?.isActive ?? funds.length === 0}
+        <PensionProductModal
+          key={editingProduct?.fund.id ?? 'new'}
+          product={editingProduct}
+          initialKind="studyFund"
+          initiallyActive={funds.length === 0}
           onClose={() => setShowForm(false)}
-          onSave={saveFund}
+          onSave={saveProduct}
         />
       )}
 
-      {deletingFund && (
+      {deletingProduct && (
         <div
           className="modal-backdrop"
-          onKeyDown={(event) => event.key === 'Escape' && setDeletingFund(null)}
-          onMouseDown={(event) => event.target === event.currentTarget && setDeletingFund(null)}
+          onKeyDown={(event) => event.key === 'Escape' && setDeletingProduct(null)}
+          onMouseDown={(event) => event.target === event.currentTarget && setDeletingProduct(null)}
         >
           <section
             className="transaction-modal delete-transaction-dialog"
             role="alertdialog"
             aria-modal="true"
-            aria-labelledby="delete-study-fund-title"
-            aria-describedby="delete-study-fund-description"
+            aria-labelledby="delete-pension-product-title"
+            aria-describedby="delete-pension-product-description"
           >
             <div className="modal-heading">
               <div>
-                <h2 id="delete-study-fund-title">מחיקת קרן השתלמות</h2>
-                <p id="delete-study-fund-description">
-                  למחוק את הקרן „{deletingFund.name}”? לא ניתן לשחזר אותה.
+                <h2 id="delete-pension-product-title">מחיקת {deletingProductName}</h2>
+                <p id="delete-pension-product-description">
+                  למחוק את המוצר „{deletingProduct.fund.name}”? לא ניתן לשחזר אותו.
                 </p>
               </div>
             </div>
@@ -270,13 +359,13 @@ export default function StudyFundsPanel({
                 className="button button-primary danger-button"
                 type="button"
                 onClick={() => {
-                  onDelete(deletingFund)
-                  setDeletingFund(null)
+                  onDelete(deletingProduct)
+                  setDeletingProduct(null)
                 }}
               >
-                מחיקת הקרן
+                מחיקת {deletingProductName}
               </button>
-              <button className="button button-quiet" type="button" onClick={() => setDeletingFund(null)}>
+              <button className="button button-quiet" type="button" onClick={() => setDeletingProduct(null)}>
                 ביטול
               </button>
             </div>
@@ -284,6 +373,126 @@ export default function StudyFundsPanel({
         </div>
       )}
     </>
+  )
+}
+
+function StudyFundRow({
+  fund,
+  onEdit,
+  onDelete,
+}: {
+  fund: StudyFund
+  onEdit: () => void
+  onDelete: () => void
+}) {
+  const freshnessColor = getUpdateFreshnessColor(fund.updatedAt)
+  const freshnessLabel = getUpdateFreshnessLabel(freshnessColor)
+
+  return (
+    <tr>
+      <th scope="row">{fund.accountHolder}</th>
+      <td>
+        <strong className={`study-fund-name freshness-${freshnessColor}`} title={freshnessLabel}>
+          {fund.name}
+        </strong>
+      </td>
+      <td className="study-fund-number">
+        <strong className={fund.isActive ? 'study-fund-number-value is-active' : 'study-fund-number-value'}>
+          {fund.fundNumber}
+        </strong>
+        {fund.isActive && <small className="study-fund-active-label">פעילה</small>}
+      </td>
+      <td>{fund.managingBody}</td>
+      <td className="study-fund-balance">{formatMoney(fund.balanceAgorot)}</td>
+      <td>{(fund.managementFeeBasisPoints / 100).toFixed(2)}%</td>
+      <td>{formatDateWithYear(fund.eligibilityDate)}</td>
+      <td><UpdatedDateCell updatedAt={fund.updatedAt} freshnessColor={freshnessColor} freshnessLabel={freshnessLabel} /></td>
+      <td><ProductActions productType="קרן" productName={fund.name} onEdit={onEdit} onDelete={onDelete} /></td>
+    </tr>
+  )
+}
+
+function ProvidentFundRow({
+  fund,
+  onEdit,
+  onDelete,
+}: {
+  fund: ProvidentFund
+  onEdit: () => void
+  onDelete: () => void
+}) {
+  const freshnessColor = getUpdateFreshnessColor(fund.updatedAt)
+  const freshnessLabel = getUpdateFreshnessLabel(freshnessColor)
+  const managementFee = fund.managementFeeBasisPoints === null
+    ? '—'
+    : `${(fund.managementFeeBasisPoints / 100).toFixed(2)}%`
+
+  return (
+    <tr>
+      <th scope="row">{fund.accountHolder}</th>
+      <td>
+        <strong className={`study-fund-name freshness-${freshnessColor}`} title={freshnessLabel}>
+          {fund.name}
+        </strong>
+      </td>
+      <td>{fund.fundNumber}</td>
+      <td>{fund.managingBody}</td>
+      <td className="study-fund-balance">{formatMoney(fund.balanceAgorot)}</td>
+      <td>{managementFee}</td>
+      <td>{fund.eligibilityDate ? formatDateWithYear(fund.eligibilityDate) : '—'}</td>
+      <td><UpdatedDateCell updatedAt={fund.updatedAt} freshnessColor={freshnessColor} freshnessLabel={freshnessLabel} /></td>
+      <td className="provident-fund-notes">{fund.notes || '—'}</td>
+      <td><ProductActions productType="קופת גמל" productName={fund.name} onEdit={onEdit} onDelete={onDelete} /></td>
+    </tr>
+  )
+}
+
+function UpdatedDateCell({
+  updatedAt,
+  freshnessColor,
+  freshnessLabel,
+}: {
+  updatedAt: string
+  freshnessColor: ReturnType<typeof getUpdateFreshnessColor>
+  freshnessLabel: string
+}) {
+  return (
+    <div className="study-fund-updated-cell">
+      <div className="updated-date-cell">
+        <span className="transaction-date">{formatDate(updatedAt)}</span>
+      </div>
+      <span className={`study-fund-freshness freshness-${freshnessColor}`}>
+        {freshnessLabel}
+      </span>
+    </div>
+  )
+}
+
+function ProductActions({
+  productType,
+  productName,
+  onEdit,
+  onDelete,
+}: {
+  productType: string
+  productName: string
+  onEdit: () => void
+  onDelete: () => void
+}) {
+  return (
+    <div className="study-fund-actions">
+      <button className="icon-button" type="button" onClick={onEdit} aria-label={`עריכת ${productType} ${productName}`}>
+        <Icon name="edit" size={16} />
+      </button>
+      <button
+        className="icon-button danger-quiet"
+        type="button"
+        onClick={onDelete}
+        aria-label={`מחיקת ${productType} ${productName}`}
+      >
+        <Icon name="trash" size={16} />
+      </button>
+    </div>
   )
 }
 
@@ -295,7 +504,7 @@ function StudyFundsBalanceGraph({ funds }: { funds: StudyFund[] }) {
   return (
     <section className="study-funds-summary" aria-labelledby="study-funds-summary-title">
       <div className="study-funds-summary-total">
-        <h2 id="study-funds-summary-title">סך יתרת הקרנות</h2>
+        <h3 id="study-funds-summary-title">סך יתרת הקרנות</h3>
         <strong>{formatMoney(totalAgorot)}</strong>
       </div>
       <div
@@ -303,14 +512,8 @@ function StudyFundsBalanceGraph({ funds }: { funds: StudyFund[] }) {
         role="img"
         aria-label={`התפלגות היתרה: פעילה ${formatMoney(activeAgorot)}, לא פעילה ${formatMoney(inactiveAgorot)}, סך הכול ${formatMoney(totalAgorot)}`}
       >
-        <span
-          className="study-funds-balance-active"
-          style={{ width: `${activeShare}%` }}
-        />
-        <span
-          className="study-funds-balance-inactive"
-          style={{ width: `${inactiveShare}%` }}
-        />
+        <span className="study-funds-balance-active" style={{ width: `${activeShare}%` }} />
+        <span className="study-funds-balance-inactive" style={{ width: `${inactiveShare}%` }} />
       </div>
       <dl className="study-funds-summary-legend">
         <div>

@@ -872,11 +872,35 @@ p {
   font-size: 12px;
 }
 
+.pension-product-section + .pension-product-section {
+  border-top: 1px solid var(--border);
+}
+
+.pension-product-section-heading {
+  padding: 13px 21px 10px;
+}
+
+.pension-product-section-heading h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 16px;
+}
+
+.provident-funds-table {
+  min-width: 1360px;
+}
+
+.provident-fund-notes {
+  max-width: 260px;
+  overflow-wrap: anywhere;
+  white-space: normal !important;
+}
+
 .study-funds-summary {
   margin: 0 20px 16px;
   padding: 13px 15px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(120px, 1.4fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 12px 18px;
   border: 1px solid var(--border);
@@ -891,7 +915,7 @@ p {
   gap: 12px;
 }
 
-.study-funds-summary-total h2 {
+.study-funds-summary-total h3 {
   margin: 0;
   color: var(--muted-strong);
   font-size: 11px;
@@ -1161,19 +1185,40 @@ p {
   gap: 2px;
 }
 
-.study-fund-modal {
+.pension-product-modal {
   width: min(100%, 620px);
 }
 
-.study-fund-form {
+.pension-product-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 14px;
 }
 
-.study-fund-form .modal-actions,
-.study-fund-form .form-error {
+.pension-product-form .modal-actions,
+.pension-product-form .form-error,
+.pension-product-type,
+.pension-product-notes {
   grid-column: 1 / -1;
+}
+
+.pension-product-notes textarea {
+  width: 100%;
+  min-height: 74px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  outline: none;
+  color: var(--ink);
+  background: var(--surface);
+  font: inherit;
+  font-size: 12px;
+  resize: vertical;
+}
+
+.pension-product-notes textarea:focus {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 .form-error {
@@ -2330,7 +2375,7 @@ p {
     grid-template-columns: 1fr;
   }
 
-  .study-fund-form {
+  .pension-product-form {
     grid-template-columns: 1fr;
   }
 }

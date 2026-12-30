@@ -11,7 +11,7 @@ import {
   localDateString,
   validateAppData,
 } from './data'
-import type { StudyFund, Transaction } from './types'
+import type { ProvidentFund, StudyFund, Transaction } from './types'
 
 const recurringExpense: Transaction = {
   id: 'rent-series',
@@ -35,6 +35,19 @@ const studyFund: StudyFund = {
   eligibilityDate: '2030-01-01',
   updatedAt: '2026-12-30',
   isActive: true,
+}
+
+const providentFund: ProvidentFund = {
+  id: 'provident-fund-1',
+  name: 'קופת גמל',
+  fundNumber: '000789',
+  managingBody: 'גוף מנהל',
+  accountHolder: 'בעל החשבון',
+  balanceAgorot: 234_567,
+  managementFeeBasisPoints: null,
+  eligibilityDate: null,
+  updatedAt: '2026-12-30',
+  notes: 'הערה לדוגמה',
 }
 
 describe('recurring transaction series', () => {
@@ -349,6 +362,24 @@ describe('study fund data', () => {
       inactiveAgorot: 234_500,
       totalAgorot: 357_956,
     })
+  })
+
+  it('accepts optional provident-fund fee and eligibility fields', () => {
+    expect(
+      validateAppData({ ...EMPTY_DATA, providentFunds: [providentFund] }).providentFunds,
+    ).toEqual([providentFund])
+    expect(() =>
+      validateAppData({
+        ...EMPTY_DATA,
+        providentFunds: [{ ...providentFund, managementFeeBasisPoints: 10_001 }],
+      }),
+    ).toThrow(/קופות גמל לא תקינות/)
+    expect(() =>
+      validateAppData({
+        ...EMPTY_DATA,
+        providentFunds: [{ ...providentFund, eligibilityDate: '2026-02-30' }],
+      }),
+    ).toThrow(/קופות גמל לא תקינות/)
   })
 
   it('uses the existing 90-day and 180-day freshness thresholds', () => {

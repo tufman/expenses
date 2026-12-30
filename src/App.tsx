@@ -31,6 +31,10 @@ import {
 import type {
   AppData,
   DisplayTransaction,
+  PensionProductRecord,
+  PensionProductSubmission,
+  ProvidentFund,
+  ProvidentFundInput,
   StudyFund,
   StudyFundInput,
   Transaction,
@@ -259,12 +263,48 @@ function App() {
     announce(existingFund ? 'פרטי הקרן עודכנו.' : 'קרן ההשתלמות נוספה.')
   }
 
+  function saveProvidentFund(values: ProvidentFundInput, existingFund: ProvidentFund | null) {
+    const fund: ProvidentFund = {
+      ...values,
+      id: existingFund?.id ?? makeId(),
+      updatedAt: localDateString(new Date()),
+    }
+    updateData((current) => ({
+      ...current,
+      providentFunds: existingFund
+        ? current.providentFunds.map((entry) => entry.id === existingFund.id ? fund : entry)
+        : [fund, ...current.providentFunds],
+    }))
+    announce(existingFund ? 'פרטי קופת הגמל עודכנו.' : 'קופת הגמל נוספה.')
+  }
+
+  function savePensionProduct(submission: PensionProductSubmission) {
+    if (submission.kind === 'studyFund') {
+      saveStudyFund(submission.values, submission.existingFund)
+    } else {
+      saveProvidentFund(submission.values, submission.existingFund)
+    }
+  }
+
   function deleteStudyFund(fund: StudyFund) {
     updateData((current) => ({
       ...current,
       studyFunds: current.studyFunds.filter((entry) => entry.id !== fund.id),
     }))
     announce('קרן ההשתלמות נמחקה.')
+  }
+
+  function deleteProvidentFund(fund: ProvidentFund) {
+    updateData((current) => ({
+      ...current,
+      providentFunds: current.providentFunds.filter((entry) => entry.id !== fund.id),
+    }))
+    announce('קופת הגמל נמחקה.')
+  }
+
+  function deletePensionProduct(product: PensionProductRecord) {
+    if (product.kind === 'studyFund') deleteStudyFund(product.fund)
+    else deleteProvidentFund(product.fund)
   }
 
   function deleteTransaction(transaction: DisplayTransaction) {
@@ -593,8 +633,9 @@ function App() {
         ) : (
           <StudyFundsPanel
             funds={data.studyFunds}
-            onSave={saveStudyFund}
-            onDelete={deleteStudyFund}
+            providentFunds={data.providentFunds}
+            onSave={savePensionProduct}
+            onDelete={deletePensionProduct}
           />
         )}
       </main>
