@@ -872,6 +872,12 @@ p {
   font-size: 12px;
 }
 
+.study-funds-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .pension-product-section + .pension-product-section {
   border-top: 1px solid var(--border);
 }
@@ -2189,7 +2195,12 @@ p {
     padding: 18px 16px 14px;
   }
 
-  .study-funds-heading > .button {
+  .study-funds-heading-actions {
+    width: 100%;
+    flex-direction: column;
+  }
+
+  .study-funds-heading-actions .button {
     width: 100%;
   }
 

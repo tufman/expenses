@@ -153,6 +153,9 @@ test('creates and persists a study fund in the pension-products view', async ({ 
   await dialog.getByRole('button', { name: 'שמירת קרן' }).click()
 
   await expect(page.getByRole('region', { name: 'סך יתרת הקרנות' })).toBeVisible()
+  await expect(page.getByRole('img', { name: /התפלגות היתרה/ })).toHaveCount(0)
+  await expect(page.getByRole('table', { name: 'קרנות השתלמות' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'הצגת פרטים' }).click()
   await expect(page.getByRole('img', { name: /התפלגות היתרה/ })).toBeVisible()
   await page.getByRole('button', { name: 'הרחבת כל הקרנות' }).click()
   await expect(page.getByRole('row', { name: /קרן Playwright/ })).toBeVisible()
@@ -168,6 +171,8 @@ test('creates and persists a study fund in the pension-products view', async ({ 
 
   await page.reload()
   await page.getByRole('button', { name: 'מוצרים פנסיוניים' }).click()
+  await expect(page.getByRole('table', { name: 'קרנות השתלמות' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'הצגת פרטים' }).click()
   await page.getByRole('button', { name: 'הרחבת כל הקרנות' }).click()
   await expect(page.getByRole('row', { name: /קרן Playwright/ })).toBeVisible()
 })
@@ -187,6 +192,7 @@ test('adds a provident fund with optional details from the shared form', async (
   await providentDialog.getByLabel('טקסט חופשי').fill('הערה חופשית')
   await providentDialog.getByRole('button', { name: 'שמירת קופת גמל' }).click()
 
+  await page.getByRole('button', { name: 'הצגת פרטים' }).click()
   const ownerGroup = page.getByRole('button', { name: /בעל בדיקה.*קופה אחת/ })
   await expect(ownerGroup).toHaveAttribute('aria-expanded', 'false')
   await ownerGroup.click()
@@ -223,6 +229,7 @@ test('adds an investment provident fund with no fixed monthly deposit', async ({
   await investmentDialog.getByLabel(/^סכום/).fill('2345.67')
   await investmentDialog.getByRole('button', { name: 'שמירת קופת גמל להשקעה' }).click()
 
+  await page.getByRole('button', { name: 'הצגת פרטים' }).click()
   await page.getByRole('button', { name: 'הרחבת כל קופות הגמל להשקעה' }).click()
   const summary = page.getByRole('region', { name: 'סיכום קופות גמל להשקעה' })
   await expect(summary).toContainText('סכום להשקעה')
@@ -257,6 +264,7 @@ test('adds a child-savings account with row edit and delete controls', async ({ 
   await childSavingsDialog.getByLabel('טקסט חופשי').fill('הערה לבדיקת דפדפן')
   await childSavingsDialog.getByRole('button', { name: 'שמירת חיסכון לכל ילד' }).click()
 
+  await page.getByRole('button', { name: 'הצגת פרטים' }).click()
   await page.getByRole('button', { name: 'הרחבת כל חשבונות החיסכון' }).click()
   const row = page.getByRole('row', { name: /000222/ })
   await expect(row).toContainText('הערה לבדיקת דפדפן')

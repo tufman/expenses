@@ -64,6 +64,7 @@ export default function StudyFundsPanel({
   onDelete,
 }: StudyFundsPanelProps) {
   const [showForm, setShowForm] = useState(false)
+  const [showProductDetails, setShowProductDetails] = useState(false)
   const [editingProduct, setEditingProduct] = useState<PensionProductRecord | null>(null)
   const [deletingProduct, setDeletingProduct] = useState<PensionProductRecord | null>(null)
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set())
@@ -104,6 +105,8 @@ export default function StudyFundsPanel({
   const allChildSavingsGroupsExpanded =
     childSavingsGroups.length > 0 &&
     childSavingsGroups.every((group) => expandedChildSavingsGroups.has(group.key))
+  const hasProductData =
+    funds.length + providentFunds.length + investmentProvidentFunds.length + childSavingsAccounts.length > 0
 
   useLayoutEffect(() => {
     const alignToFirstColumn = () => {
@@ -124,6 +127,7 @@ export default function StudyFundsPanel({
     providentFunds.length,
     investmentProvidentFunds.length,
     childSavingsAccounts.length,
+    showProductDetails,
   ])
 
   function openCreateForm() {
@@ -199,24 +203,38 @@ export default function StudyFundsPanel({
               תמונת מצב עדכנית של קרנות ההשתלמות, קופות הגמל, קופות הגמל להשקעה וחיסכון לכל ילד.
             </p>
           </div>
-          <button className="button button-primary" type="button" onClick={openCreateForm}>
-            <Icon name="plus" size={17} />
-            הוספת מוצר פנסיוני
-          </button>
+          <div className="study-funds-heading-actions">
+            {hasProductData && (
+              <button
+                className="button button-quiet"
+                type="button"
+                aria-expanded={showProductDetails}
+                onClick={() => setShowProductDetails((current) => !current)}
+              >
+                {showProductDetails ? 'הסתרת פרטים' : 'הצגת פרטים'}
+              </button>
+            )}
+            <button className="button button-primary" type="button" onClick={openCreateForm}>
+              <Icon name="plus" size={17} />
+              הוספת מוצר פנסיוני
+            </button>
+          </div>
         </div>
 
         <section className="pension-product-section" aria-labelledby="study-funds-title">
           <div className="pension-product-section-heading">
             <h2 id="study-funds-title">קרנות השתלמות</h2>
           </div>
-          {funds.length > 0 && <StudyFundsBalanceGraph funds={funds} />}
+          {funds.length > 0 && (
+            <StudyFundsBalanceGraph funds={funds} showBreakdown={showProductDetails} />
+          )}
 
           {funds.length === 0 ? (
             <div className="study-funds-empty">
               <strong>עדיין לא הוספתם קרנות השתלמות</strong>
               <p>אפשר להוסיף קרן השתלמות או קופת גמל מהכפתור למעלה.</p>
             </div>
-          ) : (
+          ) : showProductDetails ? (
             <>
               <div className="group-bulk-toggle-row">
                 <button
@@ -285,7 +303,7 @@ export default function StudyFundsPanel({
                 </table>
               </div>
             </>
-          )}
+          ) : null}
         </section>
 
         <section className="pension-product-section provident-funds-section" aria-labelledby="provident-funds-title">
@@ -312,7 +330,7 @@ export default function StudyFundsPanel({
               <strong>עדיין לא הוספתם קופות גמל</strong>
               <p>הוסיפו קופה כדי לשמור את פרטיה ואת היתרה העדכנית.</p>
             </div>
-          ) : (
+          ) : showProductDetails ? (
             <>
               <div className="group-bulk-toggle-row">
                 <button
@@ -388,7 +406,7 @@ export default function StudyFundsPanel({
                 </table>
               </div>
             </>
-          )}
+          ) : null}
         </section>
 
         <section
@@ -420,7 +438,7 @@ export default function StudyFundsPanel({
               <strong>עדיין לא הוספתם קופות גמל להשקעה</strong>
               <p>אפשר להוסיף קופה מהכפתור למעלה.</p>
             </div>
-          ) : (
+          ) : showProductDetails ? (
             <>
               <div className="group-bulk-toggle-row">
                 <button
@@ -500,7 +518,7 @@ export default function StudyFundsPanel({
                 </table>
               </div>
             </>
-          )}
+          ) : null}
         </section>
 
         <section
@@ -533,7 +551,7 @@ export default function StudyFundsPanel({
               <strong>עדיין לא הוספתם חשבונות חיסכון לכל ילד</strong>
               <p>אפשר להוסיף חשבון מהכפתור למעלה.</p>
             </div>
-          ) : (
+          ) : showProductDetails ? (
             <>
               <div className="group-bulk-toggle-row">
                 <button
@@ -607,7 +625,7 @@ export default function StudyFundsPanel({
                 </table>
               </div>
             </>
-          )}
+          ) : null}
         </section>
       </section>
 
@@ -863,7 +881,13 @@ function ProductActions({
   )
 }
 
-function StudyFundsBalanceGraph({ funds }: { funds: StudyFund[] }) {
+function StudyFundsBalanceGraph({
+  funds,
+  showBreakdown,
+}: {
+  funds: StudyFund[]
+  showBreakdown: boolean
+}) {
   const { activeAgorot, inactiveAgorot, totalAgorot } = getStudyFundBalanceSummary(funds)
   const activeShare = totalAgorot === 0 ? 0 : (activeAgorot / totalAgorot) * 100
   const inactiveShare = totalAgorot === 0 ? 0 : 100 - activeShare
@@ -874,24 +898,28 @@ function StudyFundsBalanceGraph({ funds }: { funds: StudyFund[] }) {
         <h3 id="study-funds-summary-title">סך יתרת הקרנות</h3>
         <strong>{formatMoney(totalAgorot)}</strong>
       </div>
-      <div
-        className="study-funds-balance-graph"
-        role="img"
-        aria-label={`התפלגות היתרה: פעילה ${formatMoney(activeAgorot)}, לא פעילה ${formatMoney(inactiveAgorot)}, סך הכול ${formatMoney(totalAgorot)}`}
-      >
-        <span className="study-funds-balance-active" style={{ width: `${activeShare}%` }} />
-        <span className="study-funds-balance-inactive" style={{ width: `${inactiveShare}%` }} />
-      </div>
-      <dl className="study-funds-summary-legend">
-        <div>
-          <dt><i className="study-funds-legend-active" />יתרה פעילה</dt>
-          <dd>{formatMoney(activeAgorot)}</dd>
-        </div>
-        <div>
-          <dt><i className="study-funds-legend-inactive" />יתרה לא־פעילה</dt>
-          <dd>{formatMoney(inactiveAgorot)}</dd>
-        </div>
-      </dl>
+      {showBreakdown && (
+        <>
+          <div
+            className="study-funds-balance-graph"
+            role="img"
+            aria-label={`התפלגות היתרה: פעילה ${formatMoney(activeAgorot)}, לא פעילה ${formatMoney(inactiveAgorot)}, סך הכול ${formatMoney(totalAgorot)}`}
+          >
+            <span className="study-funds-balance-active" style={{ width: `${activeShare}%` }} />
+            <span className="study-funds-balance-inactive" style={{ width: `${inactiveShare}%` }} />
+          </div>
+          <dl className="study-funds-summary-legend">
+            <div>
+              <dt><i className="study-funds-legend-active" />יתרה פעילה</dt>
+              <dd>{formatMoney(activeAgorot)}</dd>
+            </div>
+            <div>
+              <dt><i className="study-funds-legend-inactive" />יתרה לא־פעילה</dt>
+              <dd>{formatMoney(inactiveAgorot)}</dd>
+            </div>
+          </dl>
+        </>
+      )}
     </section>
   )
 }

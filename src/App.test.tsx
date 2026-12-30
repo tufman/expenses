@@ -90,6 +90,77 @@ describe('app user flows', () => {
     expect(screen.getByText(/1 תנועות בחודש/)).toBeInTheDocument()
   })
 
+  it('hides product tables by default while keeping total summaries visible', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        ...EMPTY_DATA,
+        studyFunds: [staleStudyFund],
+        providentFunds: [{
+          id: 'provident-fund-hidden',
+          name: 'קופת גמל',
+          fundNumber: '000111',
+          managingBody: 'גוף מנהל',
+          accountHolder: 'בעל החשבון',
+          balanceAgorot: 200_000,
+          managementFeeBasisPoints: null,
+          eligibilityDate: null,
+          updatedAt: '2026-05-01',
+          notes: '',
+        }],
+        investmentProvidentFunds: [{
+          id: 'investment-provident-hidden',
+          name: 'קופת גמל להשקעה',
+          fundNumber: '000222',
+          managingBody: 'גוף מנהל',
+          accountHolder: 'בעל החשבון',
+          balanceAgorot: 300_000,
+          monthlyDepositAgorot: 10_000,
+          managementFeeBasisPoints: null,
+          updatedAt: '2026-05-01',
+        }],
+        childSavingsAccounts: [{
+          id: 'child-savings-hidden',
+          accountHolder: 'בעל החשבון',
+          fundNumber: '000333',
+          managingBody: 'גוף מנהל',
+          balanceAgorot: 400_000,
+          notes: '',
+        }],
+      }),
+    )
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'מוצרים פנסיוניים' }))
+
+    const tableNames = [
+      'קרנות השתלמות',
+      'קופות גמל',
+      'קופות גמל להשקעה',
+      'חיסכון לכל ילד',
+    ]
+    for (const name of tableNames) {
+      expect(screen.queryByRole('table', { name })).not.toBeInTheDocument()
+    }
+    expect(screen.getByRole('region', { name: 'סך יתרת הקרנות' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'סך יתרת קופות הגמל' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'סיכום קופות גמל להשקעה' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'סך יתרת חיסכון לכל ילד' })).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: /התפלגות היתרה/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'הצגת פרטים' }))
+    for (const name of tableNames) {
+      expect(screen.getByRole('table', { name })).toBeInTheDocument()
+    }
+    expect(screen.getByRole('img', { name: /התפלגות היתרה/ })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'הסתרת פרטים' }))
+    for (const name of tableNames) {
+      expect(screen.queryByRole('table', { name })).not.toBeInTheDocument()
+    }
+    expect(screen.getByRole('region', { name: 'סך יתרת הקרנות' })).toBeInTheDocument()
+  })
+
   it('creates, edits, and deletes a study fund', async () => {
     const user = userEvent.setup()
     render(<App />)
@@ -109,6 +180,7 @@ describe('app user flows', () => {
     })
     await user.click(within(dialog).getByRole('button', { name: 'שמירת קרן השתלמות' }))
 
+    await user.click(screen.getByRole('button', { name: 'הצגת פרטים' }))
     await user.click(screen.getByRole('button', { name: 'הרחבת כל הקרנות' }))
     expect(screen.getByRole('row', { name: /קרן בדיקה/ })).toBeInTheDocument()
     const createdData = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
@@ -157,6 +229,7 @@ describe('app user flows', () => {
     await user.type(within(dialog).getByLabelText('טקסט חופשי'), 'הערה לקופה')
     await user.click(within(dialog).getByRole('button', { name: 'שמירת קופת גמל' }))
 
+    await user.click(screen.getByRole('button', { name: 'הצגת פרטים' }))
     const ownerGroup = screen.getByRole('button', { name: /בעל החשבון.*קופה אחת/ })
     expect(ownerGroup).toHaveAttribute('aria-expanded', 'false')
     await user.click(screen.getByRole('button', { name: 'הרחבת כל קופות הגמל' }))
@@ -220,6 +293,7 @@ describe('app user flows', () => {
       within(dialog).getByRole('button', { name: 'שמירת קופת גמל להשקעה' }),
     )
 
+    await user.click(screen.getByRole('button', { name: 'הצגת פרטים' }))
     await user.click(
       screen.getByRole('button', { name: 'הרחבת כל קופות הגמל להשקעה' }),
     )
@@ -288,6 +362,7 @@ describe('app user flows', () => {
       within(dialog).getByRole('button', { name: 'שמירת חיסכון לכל ילד' }),
     )
 
+    await user.click(screen.getByRole('button', { name: 'הצגת פרטים' }))
     await user.click(
       screen.getByRole('button', { name: 'הרחבת כל חשבונות החיסכון' }),
     )
@@ -367,6 +442,7 @@ describe('app user flows', () => {
     render(<App />)
 
     await user.click(screen.getByRole('button', { name: 'מוצרים פנסיוניים' }))
+    await user.click(screen.getByRole('button', { name: 'הצגת פרטים' }))
     const ownerGroup = screen.getByRole('button', { name: /בעל החשבון.*2 קרנות/ })
     expect(ownerGroup).toHaveAttribute('aria-expanded', 'false')
     await user.click(screen.getByRole('button', { name: 'הרחבת כל הקרנות' }))
@@ -413,6 +489,7 @@ describe('app user flows', () => {
     render(<App />)
 
     await user.click(screen.getByRole('button', { name: 'מוצרים פנסיוניים' }))
+    await user.click(screen.getByRole('button', { name: 'הצגת פרטים' }))
     await user.click(screen.getByRole('button', { name: 'הרחבת כל הקרנות' }))
     expect(screen.getByRole('columnheader', { name: 'עודכן לאחרונה' })).toBeInTheDocument()
     const fundRow = screen.getByRole('row', { name: /קרן בדיקה/ })
