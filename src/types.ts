@@ -44,11 +44,26 @@ export interface Budget {
   limit: number
 }
 
+export interface StudyFund {
+  id: string
+  name: string
+  fundNumber: string
+  managingBody: string
+  accountHolder: string
+  balanceAgorot: number
+  managementFeeBasisPoints: number
+  eligibilityDate: string
+  updatedAt: string
+}
+
+export type StudyFundInput = Omit<StudyFund, 'id' | 'updatedAt'>
+
 export interface AppData {
   transactions: Transaction[]
   customCategories: Record<TransactionType, string[]>
   customExpenseCategories: ExpenseCategoryGroup[]
   budgets: Budget[]
+  studyFunds: StudyFund[]
 }
 
 export interface DisplayTransaction extends Transaction {

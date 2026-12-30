@@ -7,6 +7,7 @@ import SummaryCards from './components/SummaryCards'
 import TransactionModal from './components/TransactionModal'
 import TransactionsPanel from './components/TransactionsPanel'
 import DeleteTransactionDialog from './components/DeleteTransactionDialog'
+import StudyFundsPanel from './components/StudyFundsPanel'
 import {
   DEFAULT_CATEGORIES,
   STORAGE_KEY,
@@ -26,7 +27,14 @@ import {
   transactionCategoryLabel,
   validateAppData,
 } from './data'
-import type { AppData, DisplayTransaction, Transaction, TransactionType } from './types'
+import type {
+  AppData,
+  DisplayTransaction,
+  StudyFund,
+  StudyFundInput,
+  Transaction,
+  TransactionType,
+} from './types'
 
 const DashboardCharts = lazy(() => import('./components/DashboardCharts'))
 
@@ -41,6 +49,7 @@ function App() {
   const [selectedMonth, setSelectedMonth] = useState(
     () => new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   )
+  const [activeView, setActiveView] = useState<'budget' | 'pension'>('budget')
   const [darkMode, setDarkMode] = useState(() => {
     try {
       return localStorage.getItem('bayit-budget-theme') === 'dark'
@@ -223,6 +232,40 @@ function App() {
     announce(editingTransaction ? 'התנועה עודכנה בהצלחה.' : 'התנועה נוספה בהצלחה.')
   }
 
+  function saveStudyFund(values: StudyFundInput, existingFund: StudyFund | null) {
+    const fund: StudyFund = {
+      ...values,
+      id: existingFund?.id ?? makeId(),
+      updatedAt: localDateString(new Date()),
+    }
+    updateData((current) => ({
+      ...current,
+      studyFunds: existingFund
+        ? current.studyFunds.map((entry) => entry.id === existingFund.id ? fund : entry)
+        : [fund, ...current.studyFunds],
+    }))
+    announce(existingFund ? 'פרטי הקרן עודכנו.' : 'קרן ההשתלמות נוספה.')
+  }
+
+  function deleteStudyFund(fund: StudyFund) {
+    updateData((current) => ({
+      ...current,
+      studyFunds: current.studyFunds.filter((entry) => entry.id !== fund.id),
+    }))
+    announce('קרן ההשתלמות נמחקה.')
+  }
+
+  function markStudyFundUpdatedToday(fund: StudyFund) {
+    const updatedAt = localDateString(new Date())
+    updateData((current) => ({
+      ...current,
+      studyFunds: current.studyFunds.map((entry) =>
+        entry.id === fund.id ? { ...entry, updatedAt } : entry,
+      ),
+    }))
+    announce('תאריך עדכון הקרן עודכן להיום.')
+  }
+
   function deleteTransaction(transaction: DisplayTransaction) {
     setDeletingTransaction(transaction)
   }
@@ -383,6 +426,24 @@ function App() {
               <small>עושים סדר בכסף</small>
             </span>
           </a>
+          <nav className="primary-navigation" aria-label="ניווט ראשי">
+            <button
+              className={activeView === 'budget' ? 'primary-navigation-button active' : 'primary-navigation-button'}
+              type="button"
+              aria-current={activeView === 'budget' ? 'page' : undefined}
+              onClick={() => setActiveView('budget')}
+            >
+              תקציב
+            </button>
+            <button
+              className={activeView === 'pension' ? 'primary-navigation-button active' : 'primary-navigation-button'}
+              type="button"
+              aria-current={activeView === 'pension' ? 'page' : undefined}
+              onClick={() => setActiveView('pension')}
+            >
+              מוצרים פנסיוניים
+            </button>
+          </nav>
           <div className="topbar-actions">
             <button
               className="icon-button theme-toggle"
@@ -426,6 +487,18 @@ function App() {
       </header>
 
       <main className="dashboard">
+        {(storageError || notice) && (
+          <div className={`notice ${noticeKind === 'error' || storageError ? 'notice-error' : 'notice-success'}`} role="status">
+            <span>{storageError ?? notice}</span>
+            {notice && (
+              <button type="button" onClick={() => setNotice(null)} aria-label="סגירת הודעה">
+                <Icon name="x" size={16} />
+              </button>
+            )}
+          </div>
+        )}
+        {activeView === 'budget' ? (
+          <>
         <section className="welcome-row">
           <div>
             <p className="eyebrow">התמונה הכלכלית שלכם</p>
@@ -455,17 +528,6 @@ function App() {
             </button>
           </div>
         </section>
-
-        {(storageError || notice) && (
-          <div className={`notice ${noticeKind === 'error' || storageError ? 'notice-error' : 'notice-success'}`} role="status">
-            <span>{storageError ?? notice}</span>
-            {notice && (
-              <button type="button" onClick={() => setNotice(null)} aria-label="סגירת הודעה">
-                <Icon name="x" size={16} />
-              </button>
-            )}
-          </div>
-        )}
 
         <SummaryCards
           income={totalIncome}
@@ -526,6 +588,15 @@ function App() {
             חזרה לחודש הנוכחי
           </button>
         </footer>
+          </>
+        ) : (
+          <StudyFundsPanel
+            funds={data.studyFunds}
+            onSave={saveStudyFund}
+            onDelete={deleteStudyFund}
+            onMarkUpdated={markStudyFundUpdatedToday}
+          />
+        )}
       </main>
 
       {showForm && (

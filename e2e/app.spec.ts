@@ -25,6 +25,19 @@ const backupData = {
   budgets: [{ id: 'budget-1', month: '2026-01', category: 'בדיקה', limit: 50_000 }],
   customCategories: { income: ['הכנסה מותאמת'], expense: [] },
   customExpenseCategories: [{ name: 'בדיקה', subcategories: ['קטגוריה'] }],
+  studyFunds: [
+    {
+      id: 'imported-study-fund',
+      name: 'קרן השתלמות מהגיבוי',
+      fundNumber: '000321',
+      managingBody: 'גוף מנהל',
+      accountHolder: 'בעל החשבון',
+      balanceAgorot: 456_789,
+      managementFeeBasisPoints: 55,
+      eligibilityDate: '2031-04-15',
+      updatedAt: '2026-01-01',
+    },
+  ],
 }
 
 test.beforeEach(async ({ page }) => {
@@ -84,4 +97,32 @@ test('imports a JSON backup and exports the imported data', async ({ page }) => 
   if (!downloadPath) throw new Error('The exported backup was not saved to a local path.')
   const exportedData = JSON.parse(await readFile(downloadPath, 'utf8'))
   expect(exportedData).toMatchObject(backupData)
+})
+
+test('creates and persists a study fund in the pension-products view', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'מוצרים פנסיוניים' }).click()
+  await page.getByRole('button', { name: 'הוספת קרן השתלמות' }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'הוספת קרן השתלמות' })
+  await dialog.getByLabel(/^שם הקרן/).fill('קרן Playwright')
+  await dialog.getByLabel(/^מספר הקרן/).fill('000654')
+  await dialog.getByLabel(/^הגוף המנהל/).fill('גוף בדיקה')
+  await dialog.getByLabel(/^שם בעל החשבון/).fill('בעל בדיקה')
+  await dialog.getByLabel(/^סכום/).fill('1000.25')
+  await dialog.getByLabel(/^דמי ניהול מההפקדה/).fill('0.45')
+  await dialog.getByLabel(/^מועד זכאות/).fill('2032-03-01')
+  await dialog.getByRole('button', { name: 'שמירת קרן' }).click()
+
+  await expect(page.getByRole('row', { name: /קרן Playwright/ })).toBeVisible()
+  const firstColumn = await page.getByRole('columnheader', { name: 'שם הקרן' }).boundingBox()
+  expect(firstColumn?.x).toBeGreaterThanOrEqual(0)
+  expect(firstColumn?.x).toBeLessThan(390)
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
+  ).toBe(true)
+
+  await page.reload()
+  await page.getByRole('button', { name: 'מוצרים פנסיוניים' }).click()
+  await expect(page.getByRole('row', { name: /קרן Playwright/ })).toBeVisible()
 })

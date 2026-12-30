@@ -6,6 +6,7 @@ import {
   formatDate,
   formatMoney,
   getUpdateFreshnessColor,
+  getUpdateFreshnessLabel,
   monthKey,
   monthLabel,
   transactionCategoryLabel,
@@ -25,12 +26,6 @@ function getGroupFreshnessColor(transactions: DisplayTransaction[]): FreshnessCo
   if (colors.includes('red')) return 'red'
   if (colors.every((color) => color === 'green')) return 'green'
   return 'yellow'
-}
-
-function getFreshnessLabel(color: FreshnessColor): string {
-  if (color === 'green') return 'עודכן במהלך 90 הימים האחרונים'
-  if (color === 'yellow') return 'עודכן לפני 91 עד 180 ימים'
-  return 'לא עודכן במשך יותר מ-180 ימים'
 }
 
 function getGroupFreshnessLabel(color: FreshnessColor): string {
@@ -399,7 +394,7 @@ function TransactionRow({
       : transaction.subcategory ?? (transaction.mainCategory ? transaction.category : ''))
   const updateDate = transaction.updatedAt ?? transaction.createdAt ?? transaction.date
   const freshnessColor = getUpdateFreshnessColor(updateDate)
-  const freshnessLabel = getFreshnessLabel(freshnessColor)
+  const freshnessLabel = getUpdateFreshnessLabel(freshnessColor)
 
   return (
     <tr>

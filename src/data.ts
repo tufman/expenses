@@ -5,6 +5,7 @@ import type {
   CategoryOption,
   DisplayTransaction,
   ExpenseCategoryGroup,
+  StudyFund,
   Transaction,
   TransactionType,
 } from './types'
@@ -49,6 +50,7 @@ export const EMPTY_DATA: AppData = {
   customCategories: { income: [], expense: [] },
   customExpenseCategories: [],
   budgets: [],
+  studyFunds: [],
 }
 
 export function getExpenseCategoryGroups(custom: ExpenseCategoryGroup[]): ExpenseCategoryGroup[] {
@@ -146,6 +148,13 @@ export function formatDate(date: string): string {
   )
 }
 
+export function formatDateWithYear(date: string): string {
+  const [year, month, day] = date.split('-').map(Number)
+  return new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'short', year: 'numeric' }).format(
+    new Date(year, month - 1, day),
+  )
+}
+
 export function getUpdateFreshnessColor(
   updatedAt: string,
   today = new Date(),
@@ -158,6 +167,12 @@ export function getUpdateFreshnessColor(
   if (daysSinceUpdate <= 90) return 'green'
   if (daysSinceUpdate <= 180) return 'yellow'
   return 'red'
+}
+
+export function getUpdateFreshnessLabel(color: ReturnType<typeof getUpdateFreshnessColor>): string {
+  if (color === 'green') return 'עודכן במהלך 90 הימים האחרונים'
+  if (color === 'yellow') return 'עודכן לפני 91 עד 180 ימים'
+  return 'לא עודכן במשך יותר מ-180 ימים'
 }
 
 export function getMonthTransactions(transactions: Transaction[], month: Date): DisplayTransaction[] {
@@ -376,6 +391,33 @@ function isBudget(value: unknown): value is Budget {
   )
 }
 
+function isStudyFund(value: unknown): value is StudyFund {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    value.id.length > 0 &&
+    typeof value.name === 'string' &&
+    value.name.trim().length > 0 &&
+    typeof value.fundNumber === 'string' &&
+    value.fundNumber.trim().length > 0 &&
+    typeof value.managingBody === 'string' &&
+    value.managingBody.trim().length > 0 &&
+    typeof value.accountHolder === 'string' &&
+    value.accountHolder.trim().length > 0 &&
+    typeof value.balanceAgorot === 'number' &&
+    Number.isSafeInteger(value.balanceAgorot) &&
+    value.balanceAgorot >= 0 &&
+    typeof value.managementFeeBasisPoints === 'number' &&
+    Number.isSafeInteger(value.managementFeeBasisPoints) &&
+    value.managementFeeBasisPoints >= 0 &&
+    value.managementFeeBasisPoints <= 10_000 &&
+    typeof value.eligibilityDate === 'string' &&
+    isValidDate(value.eligibilityDate) &&
+    typeof value.updatedAt === 'string' &&
+    isValidDate(value.updatedAt)
+  )
+}
+
 function linkLegacyRecurringSegments(transactions: Transaction[]): Transaction[] {
   const legacySegments = transactions.filter((transaction) => transaction.recurring && !transaction.seriesId)
   const successors = new Map<string, string[]>()
@@ -474,6 +516,13 @@ export function validateAppData(value: unknown): AppData {
   ) {
     throw new Error('קובץ הגיבוי מכיל קטגוריות הוצאות לא תקינות.')
   }
+  const studyFunds = value.studyFunds === undefined ? [] : value.studyFunds
+  if (!Array.isArray(studyFunds) || !studyFunds.every(isStudyFund)) {
+    throw new Error('קובץ הגיבוי מכיל קרנות השתלמות לא תקינות.')
+  }
+  if (new Set(studyFunds.map((fund) => fund.id)).size !== studyFunds.length) {
+    throw new Error('קובץ הגיבוי מכיל מזהי קרנות השתלמות כפולים.')
+  }
 
   const transactions = value.transactions.map((transaction) => {
     let current = transaction
@@ -535,6 +584,7 @@ export function validateAppData(value: unknown): AppData {
     budgets: value.budgets,
     customCategories: { income, expense },
     customExpenseCategories,
+    studyFunds,
   }
 }
 

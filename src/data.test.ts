@@ -1,6 +1,16 @@
-import { describe, expect, it } from 'vitest'
-import { applyRecurringDeleteFromMonth, applyRecurringEdit, getMonthTransactions } from './data'
-import type { Transaction } from './types'
+import { afterEach, describe, expect, it } from 'vitest'
+import {
+  EMPTY_DATA,
+  STORAGE_KEY,
+  applyRecurringDeleteFromMonth,
+  applyRecurringEdit,
+  getMonthTransactions,
+  getUpdateFreshnessColor,
+  loadAppData,
+  localDateString,
+  validateAppData,
+} from './data'
+import type { StudyFund, Transaction } from './types'
 
 const recurringExpense: Transaction = {
   id: 'rent-series',
@@ -11,6 +21,18 @@ const recurringExpense: Transaction = {
   date: '2026-01-15',
   description: 'שכירות',
   recurring: true,
+}
+
+const studyFund: StudyFund = {
+  id: 'study-fund-1',
+  name: 'קרן השתלמות',
+  fundNumber: '000123',
+  managingBody: 'גוף מנהל',
+  accountHolder: 'בעל החשבון',
+  balanceAgorot: 123_456,
+  managementFeeBasisPoints: 35,
+  eligibilityDate: '2030-01-01',
+  updatedAt: '2026-12-30',
 }
 
 describe('recurring transaction series', () => {
@@ -231,4 +253,90 @@ describe('recurring transaction series', () => {
       'unrelated-expense',
     ])
   })
+})
+
+describe('study fund data', () => {
+  it('migrates older app data without a study-fund collection', () => {
+    const migrated = validateAppData({
+      transactions: [],
+      budgets: [],
+      customCategories: { income: [], expense: [] },
+      customExpenseCategories: [],
+    })
+
+    expect(migrated).toEqual({ ...EMPTY_DATA, studyFunds: [] })
+  })
+
+  it('validates study fund amounts, fees, dates, and unique ids', () => {
+    expect(validateAppData({ ...EMPTY_DATA, studyFunds: [studyFund] }).studyFunds).toEqual([studyFund])
+    expect(() =>
+      validateAppData({
+        ...EMPTY_DATA,
+        studyFunds: [{ ...studyFund, balanceAgorot: 1.5 }],
+      }),
+    ).toThrow(/קרנות השתלמות לא תקינות/)
+    expect(() =>
+      validateAppData({
+        ...EMPTY_DATA,
+        studyFunds: [{ ...studyFund, managementFeeBasisPoints: 10_001 }],
+      }),
+    ).toThrow(/קרנות השתלמות לא תקינות/)
+    expect(() =>
+      validateAppData({
+        ...EMPTY_DATA,
+        studyFunds: [{ ...studyFund, eligibilityDate: '2026-02-30' }],
+      }),
+    ).toThrow(/קרנות השתלמות לא תקינות/)
+    expect(() =>
+      validateAppData({
+        ...EMPTY_DATA,
+        studyFunds: [studyFund, { ...studyFund }],
+      }),
+    ).toThrow(/מזהי קרנות השתלמות כפולים/)
+  })
+
+  it('uses the existing 90-day and 180-day freshness thresholds', () => {
+    const today = new Date(2026, 11, 30)
+    const daysAgo = (days: number) => {
+      const date = new Date(today)
+      date.setDate(date.getDate() - days)
+      return localDateString(date)
+    }
+
+    expect(getUpdateFreshnessColor(daysAgo(90), today)).toBe('green')
+    expect(getUpdateFreshnessColor(daysAgo(91), today)).toBe('yellow')
+    expect(getUpdateFreshnessColor(daysAgo(180), today)).toBe('yellow')
+    expect(getUpdateFreshnessColor(daysAgo(181), today)).toBe('red')
+    expect(getUpdateFreshnessColor('2027-01-01', today)).toBe('green')
+  })
+
+  it('loads older saved app data from the existing key without losing it', () => {
+    const legacyTransaction: Transaction = {
+      id: 'legacy-income',
+      type: 'income',
+      amount: 250_000,
+      category: 'משכורת',
+      date: '2026-04-01',
+      description: 'משכורת',
+      recurring: false,
+    }
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        transactions: [legacyTransaction],
+        budgets: [],
+        customCategories: { income: [], expense: [] },
+        customExpenseCategories: [],
+      }),
+    )
+
+    const loaded = loadAppData()
+
+    expect(loaded.error).toBeNull()
+    expect(loaded.data.studyFunds).toEqual([])
+    expect(loaded.data.transactions).toHaveLength(1)
+    expect(loaded.data.transactions[0]).toMatchObject(legacyTransaction)
+  })
+
+  afterEach(() => localStorage.removeItem(STORAGE_KEY))
 })

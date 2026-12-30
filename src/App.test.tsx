@@ -1,13 +1,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
+import { EMPTY_DATA, STORAGE_KEY } from './data'
+import type { StudyFund } from './types'
 
 vi.mock('./components/DashboardCharts', () => ({
   default: () => null,
 }))
 
-describe('recurring transaction creation', () => {
+const staleStudyFund: StudyFund = {
+  id: 'study-fund-1',
+  name: 'קרן בדיקה',
+  fundNumber: '000123',
+  managingBody: 'גוף מנהל',
+  accountHolder: 'בעל החשבון',
+  balanceAgorot: 123_450,
+  managementFeeBasisPoints: 35,
+  eligibilityDate: '2030-06-01',
+  updatedAt: '2025-01-01',
+}
+
+describe('app user flows', () => {
   beforeEach(() => {
     localStorage.clear()
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -73,5 +87,100 @@ describe('recurring transaction creation', () => {
 
     await user.click(screen.getByRole('button', { name: 'החודש הבא' }))
     expect(screen.getByText(/1 תנועות בחודש/)).toBeInTheDocument()
+  })
+
+  it('creates, edits, and deletes a study fund', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'מוצרים פנסיוניים' }))
+    await user.click(screen.getByRole('button', { name: 'הוספת קרן השתלמות' }))
+
+    const dialog = screen.getByRole('dialog', { name: 'הוספת קרן השתלמות' })
+    await user.type(within(dialog).getByLabelText(/^שם הקרן/), 'קרן בדיקה')
+    await user.type(within(dialog).getByLabelText(/^מספר הקרן/), '000123')
+    await user.type(within(dialog).getByLabelText(/^הגוף המנהל/), 'גוף מנהל')
+    await user.type(within(dialog).getByLabelText(/^שם בעל החשבון/), 'בעל החשבון')
+    await user.type(within(dialog).getByLabelText(/^סכום/), '123.45')
+    await user.type(within(dialog).getByLabelText(/^דמי ניהול מההפקדה/), '0.35')
+    fireEvent.change(within(dialog).getByLabelText(/^מועד זכאות/), {
+      target: { value: '2030-06-01' },
+    })
+    await user.click(within(dialog).getByRole('button', { name: 'שמירת קרן' }))
+
+    expect(screen.getByRole('row', { name: /קרן בדיקה/ })).toBeInTheDocument()
+    const createdData = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
+    expect(createdData.studyFunds[0]).toMatchObject({
+      fundNumber: '000123',
+      balanceAgorot: 12_345,
+      managementFeeBasisPoints: 35,
+      eligibilityDate: '2030-06-01',
+      updatedAt: '2026-05-15',
+    })
+
+    await user.click(screen.getByRole('button', { name: 'עריכת קרן קרן בדיקה' }))
+    const editDialog = screen.getByRole('dialog', { name: 'עריכת קרן השתלמות' })
+    await user.clear(within(editDialog).getByLabelText(/^סכום/))
+    await user.type(within(editDialog).getByLabelText(/^סכום/), '999.99')
+    await user.click(within(editDialog).getByRole('button', { name: 'שמירת קרן' }))
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').studyFunds[0]).toMatchObject({
+      balanceAgorot: 99_999,
+      updatedAt: '2026-05-15',
+    })
+
+    await user.click(screen.getByRole('button', { name: 'מחיקת קרן קרן בדיקה' }))
+    const confirmation = screen.getByRole('alertdialog', { name: 'מחיקת קרן השתלמות' })
+    await user.click(within(confirmation).getByRole('button', { name: 'מחיקת הקרן' }))
+    expect(screen.queryByRole('row', { name: /קרן בדיקה/ })).not.toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').studyFunds).toEqual([])
+  })
+
+  it('marks a stale study fund as updated today', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ ...EMPTY_DATA, studyFunds: [staleStudyFund] }),
+    )
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'מוצרים פנסיוניים' }))
+    expect(screen.getByText('לא עודכן במשך יותר מ-180 ימים')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'סימון קרן קרן בדיקה כעודכנה היום' }))
+
+    expect(screen.getByText('עודכן במהלך 90 הימים האחרונים')).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').studyFunds[0].updatedAt).toBe(
+      '2026-05-15',
+    )
+  })
+
+  it('rejects invalid study fund amounts and management fees', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'מוצרים פנסיוניים' }))
+    await user.click(screen.getByRole('button', { name: 'הוספת קרן השתלמות' }))
+    const dialog = screen.getByRole('dialog', { name: 'הוספת קרן השתלמות' })
+    await user.type(within(dialog).getByLabelText(/^שם הקרן/), 'קרן בדיקה')
+    await user.type(within(dialog).getByLabelText(/^מספר הקרן/), '123')
+    await user.type(within(dialog).getByLabelText(/^הגוף המנהל/), 'גוף מנהל')
+    await user.type(within(dialog).getByLabelText(/^שם בעל החשבון/), 'בעל החשבון')
+    await user.type(within(dialog).getByLabelText(/^סכום/), '-1')
+    await user.type(within(dialog).getByLabelText(/^דמי ניהול מההפקדה/), '0.35')
+    fireEvent.change(within(dialog).getByLabelText(/^מועד זכאות/), {
+      target: { value: '2030-06-01' },
+    })
+    await user.click(within(dialog).getByRole('button', { name: 'שמירת קרן' }))
+
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('יש להזין סכום תקין')
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+
+    await user.clear(within(dialog).getByLabelText(/^סכום/))
+    await user.type(within(dialog).getByLabelText(/^סכום/), '100')
+    await user.clear(within(dialog).getByLabelText(/^דמי ניהול מההפקדה/))
+    await user.type(within(dialog).getByLabelText(/^דמי ניהול מההפקדה/), '100.01')
+    await user.click(within(dialog).getByRole('button', { name: 'שמירת קרן' }))
+
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('דמי הניהול צריכים להיות בין 0% ל־100%')
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
   })
 })
