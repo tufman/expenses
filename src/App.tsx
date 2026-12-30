@@ -232,26 +232,38 @@ function App() {
     announce(editingTransaction ? 'התנועה עודכנה בהצלחה.' : 'התנועה נוספה בהצלחה.')
   }
 
-  function saveStudyFund(values: StudyFundInput, existingFund: StudyFund | null) {
+  function saveStudyFund(values: StudyFundInput, existingFund: StudyFund | null, makeActive: boolean) {
     const fund: StudyFund = {
       ...values,
       id: existingFund?.id ?? makeId(),
       updatedAt: localDateString(new Date()),
     }
-    updateData((current) => ({
-      ...current,
-      studyFunds: existingFund
+    updateData((current) => {
+      const studyFunds = existingFund
         ? current.studyFunds.map((entry) => entry.id === existingFund.id ? fund : entry)
-        : [fund, ...current.studyFunds],
-    }))
+        : [fund, ...current.studyFunds]
+      return {
+        ...current,
+        studyFunds,
+        activeStudyFundId: makeActive || current.activeStudyFundId === null
+          ? fund.id
+          : current.activeStudyFundId,
+      }
+    })
     announce(existingFund ? 'פרטי הקרן עודכנו.' : 'קרן ההשתלמות נוספה.')
   }
 
-  function deleteStudyFund(fund: StudyFund) {
-    updateData((current) => ({
-      ...current,
-      studyFunds: current.studyFunds.filter((entry) => entry.id !== fund.id),
-    }))
+  function deleteStudyFund(fund: StudyFund, replacementFundId: string | null) {
+    updateData((current) => {
+      const studyFunds = current.studyFunds.filter((entry) => entry.id !== fund.id)
+      const replacementIsValid = studyFunds.some((entry) => entry.id === replacementFundId)
+      const activeStudyFundId = current.activeStudyFundId === fund.id
+        ? replacementIsValid
+          ? replacementFundId
+          : studyFunds[0]?.id ?? null
+        : current.activeStudyFundId
+      return { ...current, studyFunds, activeStudyFundId }
+    })
     announce('קרן ההשתלמות נמחקה.')
   }
 
@@ -592,6 +604,7 @@ function App() {
         ) : (
           <StudyFundsPanel
             funds={data.studyFunds}
+            activeFundId={data.activeStudyFundId}
             onSave={saveStudyFund}
             onDelete={deleteStudyFund}
             onMarkUpdated={markStudyFundUpdatedToday}

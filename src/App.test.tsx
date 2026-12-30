@@ -117,6 +117,9 @@ describe('app user flows', () => {
       eligibilityDate: '2030-06-01',
       updatedAt: '2026-05-15',
     })
+    expect(createdData.activeStudyFundId).toBe(createdData.studyFunds[0].id)
+    expect(screen.getByText('פעילה')).toBeInTheDocument()
+    expect(screen.getByText('000123')).toHaveClass('study-fund-number-value', 'is-active')
 
     await user.click(screen.getByRole('button', { name: 'עריכת קרן קרן בדיקה' }))
     const editDialog = screen.getByRole('dialog', { name: 'עריכת קרן השתלמות' })
@@ -133,13 +136,58 @@ describe('app user flows', () => {
     await user.click(within(confirmation).getByRole('button', { name: 'מחיקת הקרן' }))
     expect(screen.queryByRole('row', { name: /קרן בדיקה/ })).not.toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').studyFunds).toEqual([])
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').activeStudyFundId).toBeNull()
+  })
+
+  it('switches the active fund from the edit form and requires a replacement on deletion', async () => {
+    const user = userEvent.setup()
+    const secondFund: StudyFund = {
+      ...staleStudyFund,
+      id: 'study-fund-2',
+      name: 'קרן שנייה',
+      fundNumber: '000456',
+    }
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        ...EMPTY_DATA,
+        studyFunds: [staleStudyFund, secondFund],
+        activeStudyFundId: staleStudyFund.id,
+      }),
+    )
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'מוצרים פנסיוניים' }))
+    expect(screen.getByText('000123')).toHaveClass('is-active')
+    await user.click(screen.getByRole('button', { name: 'עריכת קרן קרן שנייה' }))
+    const editDialog = screen.getByRole('dialog', { name: 'עריכת קרן השתלמות' })
+    await user.click(within(editDialog).getByRole('checkbox', { name: /סימון כקרן הפעילה/ }))
+    await user.click(within(editDialog).getByRole('button', { name: 'שמירת קרן' }))
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').activeStudyFundId).toBe(secondFund.id)
+
+    await user.click(screen.getByRole('button', { name: 'מחיקת קרן קרן שנייה' }))
+    const confirmation = screen.getByRole('alertdialog', { name: 'מחיקת קרן השתלמות' })
+    const deleteButton = within(confirmation).getByRole('button', { name: 'מחיקת הקרן' })
+    expect(deleteButton).toBeDisabled()
+    await user.selectOptions(
+      within(confirmation).getByLabelText(/הקרן שתסומן כפעילה/),
+      staleStudyFund.id,
+    )
+    await user.click(deleteButton)
+
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').activeStudyFundId).toBe(staleStudyFund.id)
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').studyFunds).toEqual([staleStudyFund])
   })
 
   it('marks a stale study fund as updated today', async () => {
     const user = userEvent.setup()
     localStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ ...EMPTY_DATA, studyFunds: [staleStudyFund] }),
+      JSON.stringify({
+        ...EMPTY_DATA,
+        studyFunds: [staleStudyFund],
+        activeStudyFundId: staleStudyFund.id,
+      }),
     )
     render(<App />)
 

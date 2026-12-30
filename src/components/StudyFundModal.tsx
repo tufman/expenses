@@ -5,8 +5,10 @@ import { Icon } from './Icons'
 
 interface StudyFundModalProps {
   fund: StudyFund | null
+  initiallyActive: boolean
+  activeSelectionLocked: boolean
   onClose: () => void
-  onSave: (values: StudyFundInput) => void
+  onSave: (values: StudyFundInput, isActive: boolean) => void
 }
 
 interface FundForm {
@@ -40,8 +42,15 @@ function initialForm(fund: StudyFund | null): FundForm {
   }
 }
 
-export default function StudyFundModal({ fund, onClose, onSave }: StudyFundModalProps) {
+export default function StudyFundModal({
+  fund,
+  initiallyActive,
+  activeSelectionLocked,
+  onClose,
+  onSave,
+}: StudyFundModalProps) {
   const [form, setForm] = useState(() => initialForm(fund))
+  const [isActive, setIsActive] = useState(initiallyActive)
   const [error, setError] = useState<string | null>(null)
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -78,7 +87,7 @@ export default function StudyFundModal({ fund, onClose, onSave }: StudyFundModal
       balanceAgorot,
       managementFeeBasisPoints,
       eligibilityDate: form.eligibilityDate,
-    })
+    }, isActive)
   }
 
   return (
@@ -164,6 +173,23 @@ export default function StudyFundModal({ fund, onClose, onSave }: StudyFundModal
               value={form.eligibilityDate}
               onChange={(event) => setForm((current) => ({ ...current, eligibilityDate: event.target.value }))}
             />
+          </label>
+          <label className="checkbox-field study-fund-active-field">
+            <input
+              type="checkbox"
+              checked={isActive}
+              disabled={activeSelectionLocked}
+              onChange={(event) => setIsActive(event.target.checked)}
+            />
+            <span className="custom-checkbox"><Icon name="check" size={13} /></span>
+            <span>
+              <strong>סימון כקרן הפעילה</strong>
+              <small>
+                {activeSelectionLocked
+                  ? 'חייבת להיות קרן אחת פעילה; כדי להחליף אותה, סמנו קרן אחרת.'
+                  : 'הבחירה תעביר את הסימון לקרן זו.'}
+              </small>
+            </span>
           </label>
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="modal-actions">

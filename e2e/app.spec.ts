@@ -38,6 +38,7 @@ const backupData = {
       updatedAt: '2026-01-01',
     },
   ],
+  activeStudyFundId: 'imported-study-fund',
 }
 
 test.beforeEach(async ({ page }) => {
@@ -115,7 +116,10 @@ test('creates and persists a study fund in the pension-products view', async ({ 
   await dialog.getByRole('button', { name: 'שמירת קרן' }).click()
 
   await expect(page.getByRole('row', { name: /קרן Playwright/ })).toBeVisible()
-  const firstColumn = await page.getByRole('columnheader', { name: 'שם הקרן' }).boundingBox()
+  await expect(page.getByText('פעילה', { exact: true })).toBeVisible()
+  await expect(page.getByText('000654', { exact: true })).toHaveClass(/is-active/)
+  await expect(page.locator('.study-funds-table thead th').first()).toHaveText('שם בעל החשבון')
+  const firstColumn = await page.getByRole('columnheader', { name: 'שם בעל החשבון' }).boundingBox()
   expect(firstColumn?.x).toBeGreaterThanOrEqual(0)
   expect(firstColumn?.x).toBeLessThan(390)
   expect(

@@ -974,6 +974,24 @@ p {
   text-align: right;
 }
 
+.study-fund-number-value {
+  display: block;
+  width: fit-content;
+  color: var(--ink);
+  direction: ltr;
+}
+
+.study-fund-number-value.is-active,
+.study-fund-active-label {
+  color: var(--danger);
+}
+
+.study-fund-active-label {
+  display: block;
+  margin-top: 3px;
+  font-size: 9px;
+}
+
 .study-fund-freshness {
   max-width: 185px;
   padding: 3px 6px;
@@ -988,6 +1006,14 @@ p {
   display: block;
   margin-top: 3px;
   font-size: 9px;
+}
+
+.study-fund-active-field {
+  grid-column: 1 / -1;
+}
+
+.study-fund-replacement-field {
+  margin-bottom: 15px;
 }
 
 .study-fund-actions {
@@ -1024,6 +1050,11 @@ p {
 
 .danger-button:hover {
   background: color-mix(in srgb, var(--danger) 85%, #000);
+}
+
+.danger-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .transactions-heading {

@@ -267,8 +267,24 @@ describe('study fund data', () => {
     expect(migrated).toEqual({ ...EMPTY_DATA, studyFunds: [] })
   })
 
+  it('migrates older backups with study funds by selecting the first fund as active', () => {
+    const migrated = validateAppData({
+      ...EMPTY_DATA,
+      studyFunds: [studyFund],
+      activeStudyFundId: undefined,
+    })
+
+    expect(migrated.activeStudyFundId).toBe(studyFund.id)
+  })
+
   it('validates study fund amounts, fees, dates, and unique ids', () => {
-    expect(validateAppData({ ...EMPTY_DATA, studyFunds: [studyFund] }).studyFunds).toEqual([studyFund])
+    expect(
+      validateAppData({
+        ...EMPTY_DATA,
+        studyFunds: [studyFund],
+        activeStudyFundId: studyFund.id,
+      }).studyFunds,
+    ).toEqual([studyFund])
     expect(() =>
       validateAppData({
         ...EMPTY_DATA,
@@ -293,6 +309,13 @@ describe('study fund data', () => {
         studyFunds: [studyFund, { ...studyFund }],
       }),
     ).toThrow(/מזהי קרנות השתלמות כפולים/)
+    expect(() =>
+      validateAppData({
+        ...EMPTY_DATA,
+        studyFunds: [studyFund],
+        activeStudyFundId: 'missing-study-fund',
+      }),
+    ).toThrow(/קרן פעילה תקינה/)
   })
 
   it('uses the existing 90-day and 180-day freshness thresholds', () => {

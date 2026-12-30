@@ -64,6 +64,7 @@ export interface AppData {
   customExpenseCategories: ExpenseCategoryGroup[]
   budgets: Budget[]
   studyFunds: StudyFund[]
+  activeStudyFundId: string | null
 }
 
 export interface DisplayTransaction extends Transaction {

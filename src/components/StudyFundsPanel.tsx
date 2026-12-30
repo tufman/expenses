@@ -11,13 +11,15 @@ import StudyFundModal from './StudyFundModal'
 
 interface StudyFundsPanelProps {
   funds: StudyFund[]
-  onSave: (values: StudyFundInput, existingFund: StudyFund | null) => void
-  onDelete: (fund: StudyFund) => void
+  activeFundId: string | null
+  onSave: (values: StudyFundInput, existingFund: StudyFund | null, isActive: boolean) => void
+  onDelete: (fund: StudyFund, replacementFundId: string | null) => void
   onMarkUpdated: (fund: StudyFund) => void
 }
 
 export default function StudyFundsPanel({
   funds,
+  activeFundId,
   onSave,
   onDelete,
   onMarkUpdated,
@@ -25,6 +27,7 @@ export default function StudyFundsPanel({
   const [showForm, setShowForm] = useState(false)
   const [editingFund, setEditingFund] = useState<StudyFund | null>(null)
   const [deletingFund, setDeletingFund] = useState<StudyFund | null>(null)
+  const [replacementFundId, setReplacementFundId] = useState('')
   const tableScrollRef = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
@@ -49,10 +52,20 @@ export default function StudyFundsPanel({
     setShowForm(true)
   }
 
-  function saveFund(values: StudyFundInput) {
-    onSave(values, editingFund)
+  function saveFund(values: StudyFundInput, isActive: boolean) {
+    onSave(values, editingFund, isActive)
     setShowForm(false)
   }
+
+  function openDeleteConfirmation(fund: StudyFund) {
+    setReplacementFundId('')
+    setDeletingFund(fund)
+  }
+
+  const replacementCandidates = deletingFund
+    ? funds.filter((fund) => fund.id !== deletingFund.id)
+    : []
+  const requiresReplacement = deletingFund?.id === activeFundId && replacementCandidates.length > 0
 
   return (
     <>
@@ -79,10 +92,10 @@ export default function StudyFundsPanel({
             <table className="study-funds-table" aria-label="קרנות השתלמות">
               <thead>
                 <tr>
+                  <th scope="col">שם בעל החשבון</th>
                   <th scope="col">שם הקרן</th>
                   <th scope="col">מספר הקרן</th>
                   <th scope="col">גוף מנהל</th>
-                  <th scope="col">בעל החשבון</th>
                   <th scope="col">סכום</th>
                   <th scope="col">דמי ניהול מההפקדה (% בשנה)</th>
                   <th scope="col">מועד זכאות</th>
@@ -94,17 +107,23 @@ export default function StudyFundsPanel({
                 {funds.map((fund) => {
                   const freshnessColor = getUpdateFreshnessColor(fund.updatedAt)
                   const freshnessLabel = getUpdateFreshnessLabel(freshnessColor)
+                  const isActive = fund.id === activeFundId
                   return (
                     <tr key={fund.id}>
-                      <th scope="row">
+                      <th scope="row">{fund.accountHolder}</th>
+                      <td>
                         <strong className={`study-fund-name freshness-${freshnessColor}`} title={freshnessLabel}>
                           {fund.name}
                         </strong>
                         <small className="study-fund-updated-date">{formatDateWithYear(fund.updatedAt)}</small>
-                      </th>
-                      <td>{fund.fundNumber}</td>
+                      </td>
+                      <td className="study-fund-number">
+                        <strong className={isActive ? 'study-fund-number-value is-active' : 'study-fund-number-value'}>
+                          {fund.fundNumber}
+                        </strong>
+                        {isActive && <small className="study-fund-active-label">פעילה</small>}
+                      </td>
                       <td>{fund.managingBody}</td>
-                      <td>{fund.accountHolder}</td>
                       <td className="study-fund-balance">{formatMoney(fund.balanceAgorot)}</td>
                       <td>{(fund.managementFeeBasisPoints / 100).toFixed(2)}%</td>
                       <td>{formatDateWithYear(fund.eligibilityDate)}</td>
@@ -134,7 +153,7 @@ export default function StudyFundsPanel({
                           <button
                             className="icon-button danger-quiet"
                             type="button"
-                            onClick={() => setDeletingFund(fund)}
+                            onClick={() => openDeleteConfirmation(fund)}
                             aria-label={`מחיקת קרן ${fund.name}`}
                           >
                             <Icon name="trash" size={16} />
@@ -154,6 +173,12 @@ export default function StudyFundsPanel({
         <StudyFundModal
           key={editingFund?.id ?? 'new'}
           fund={editingFund}
+          initiallyActive={editingFund ? editingFund.id === activeFundId : funds.length === 0}
+          activeSelectionLocked={
+            editingFund
+              ? editingFund.id === activeFundId
+              : funds.length === 0
+          }
           onClose={() => setShowForm(false)}
           onSave={saveFund}
         />
@@ -180,12 +205,30 @@ export default function StudyFundsPanel({
                 </p>
               </div>
             </div>
+            {requiresReplacement && (
+              <label className="form-field study-fund-replacement-field">
+                <span>הקרן שתסומן כפעילה <b>*</b></span>
+                <select
+                  required
+                  value={replacementFundId}
+                  onChange={(event) => setReplacementFundId(event.target.value)}
+                >
+                  <option value="">בחירת קרן</option>
+                  {replacementCandidates.map((fund) => (
+                    <option key={fund.id} value={fund.id}>
+                      {fund.name} · {fund.fundNumber}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <div className="modal-actions">
               <button
                 className="button button-primary danger-button"
                 type="button"
+                disabled={requiresReplacement && !replacementFundId}
                 onClick={() => {
-                  onDelete(deletingFund)
+                  onDelete(deletingFund, replacementFundId || null)
                   setDeletingFund(null)
                 }}
               >

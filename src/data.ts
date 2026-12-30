@@ -51,6 +51,7 @@ export const EMPTY_DATA: AppData = {
   customExpenseCategories: [],
   budgets: [],
   studyFunds: [],
+  activeStudyFundId: null,
 }
 
 export function getExpenseCategoryGroups(custom: ExpenseCategoryGroup[]): ExpenseCategoryGroup[] {
@@ -523,6 +524,20 @@ export function validateAppData(value: unknown): AppData {
   if (new Set(studyFunds.map((fund) => fund.id)).size !== studyFunds.length) {
     throw new Error('קובץ הגיבוי מכיל מזהי קרנות השתלמות כפולים.')
   }
+  let activeStudyFundId: string | null
+  if (value.activeStudyFundId === undefined) {
+    activeStudyFundId = studyFunds[0]?.id ?? null
+  } else if (value.activeStudyFundId === null || typeof value.activeStudyFundId === 'string') {
+    activeStudyFundId = value.activeStudyFundId
+  } else {
+    throw new Error('קובץ הגיבוי אינו מכיל קרן פעילה תקינה.')
+  }
+  if (
+    (studyFunds.length === 0 && activeStudyFundId !== null) ||
+    (studyFunds.length > 0 && !studyFunds.some((fund) => fund.id === activeStudyFundId))
+  ) {
+    throw new Error('קובץ הגיבוי אינו מכיל קרן פעילה תקינה.')
+  }
 
   const transactions = value.transactions.map((transaction) => {
     let current = transaction
@@ -585,6 +600,7 @@ export function validateAppData(value: unknown): AppData {
     customCategories: { income, expense },
     customExpenseCategories,
     studyFunds,
+    activeStudyFundId,
   }
 }
 
