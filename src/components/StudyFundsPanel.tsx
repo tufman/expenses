@@ -1,5 +1,6 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type {
+  ChildSavingsAccount,
   PensionProductRecord,
   PensionProductSubmission,
   InvestmentProvidentFund,
@@ -23,6 +24,7 @@ interface StudyFundsPanelProps {
   funds: StudyFund[]
   providentFunds: ProvidentFund[]
   investmentProvidentFunds: InvestmentProvidentFund[]
+  childSavingsAccounts: ChildSavingsAccount[]
   onSave: (submission: PensionProductSubmission) => void
   onDelete: (product: PensionProductRecord) => void
 }
@@ -57,6 +59,7 @@ export default function StudyFundsPanel({
   funds,
   providentFunds,
   investmentProvidentFunds,
+  childSavingsAccounts,
   onSave,
   onDelete,
 }: StudyFundsPanelProps) {
@@ -67,9 +70,12 @@ export default function StudyFundsPanel({
   const [expandedProvidentGroups, setExpandedProvidentGroups] = useState<Set<string>>(() => new Set())
   const [expandedInvestmentProvidentGroups, setExpandedInvestmentProvidentGroups] =
     useState<Set<string>>(() => new Set())
+  const [expandedChildSavingsGroups, setExpandedChildSavingsGroups] =
+    useState<Set<string>>(() => new Set())
   const studyFundsTableRef = useRef<HTMLDivElement>(null)
   const providentFundsTableRef = useRef<HTMLDivElement>(null)
   const investmentProvidentFundsTableRef = useRef<HTMLDivElement>(null)
+  const childSavingsTableRef = useRef<HTMLDivElement>(null)
   const fundGroups = useMemo(() => groupByAccountHolder(funds), [funds])
   const providentFundGroups = useMemo(
     () => groupByAccountHolder(providentFunds),
@@ -78,6 +84,10 @@ export default function StudyFundsPanel({
   const investmentProvidentFundGroups = useMemo(
     () => groupByAccountHolder(investmentProvidentFunds),
     [investmentProvidentFunds],
+  )
+  const childSavingsGroups = useMemo(
+    () => groupByAccountHolder(childSavingsAccounts),
+    [childSavingsAccounts],
   )
   const investmentProvidentFundSummary = useMemo(
     () => getInvestmentProvidentFundSummary(investmentProvidentFunds),
@@ -91,6 +101,9 @@ export default function StudyFundsPanel({
   const allInvestmentProvidentGroupsExpanded =
     investmentProvidentFundGroups.length > 0 &&
     investmentProvidentFundGroups.every((group) => expandedInvestmentProvidentGroups.has(group.key))
+  const allChildSavingsGroupsExpanded =
+    childSavingsGroups.length > 0 &&
+    childSavingsGroups.every((group) => expandedChildSavingsGroups.has(group.key))
 
   useLayoutEffect(() => {
     const alignToFirstColumn = () => {
@@ -98,6 +111,7 @@ export default function StudyFundsPanel({
         studyFundsTableRef.current,
         providentFundsTableRef.current,
         investmentProvidentFundsTableRef.current,
+        childSavingsTableRef.current,
       ]) {
         if (table) table.scrollLeft = table.scrollWidth
       }
@@ -105,7 +119,12 @@ export default function StudyFundsPanel({
     alignToFirstColumn()
     window.addEventListener('resize', alignToFirstColumn)
     return () => window.removeEventListener('resize', alignToFirstColumn)
-  }, [funds.length, providentFunds.length, investmentProvidentFunds.length])
+  }, [
+    funds.length,
+    providentFunds.length,
+    investmentProvidentFunds.length,
+    childSavingsAccounts.length,
+  ])
 
   function openCreateForm() {
     setEditingProduct(null)
@@ -149,11 +168,25 @@ export default function StudyFundsPanel({
     })
   }
 
+  function toggleChildSavingsGroup(groupKey: string) {
+    setExpandedChildSavingsGroups((current) => {
+      const next = new Set(current)
+      if (next.has(groupKey)) next.delete(groupKey)
+      else next.add(groupKey)
+      return next
+    })
+  }
+
   const deletingProductName = deletingProduct?.kind === 'studyFund'
     ? 'קרן השתלמות'
     : deletingProduct?.kind === 'investmentProvidentFund'
       ? 'קופת גמל להשקעה'
+      : deletingProduct?.kind === 'childSavings'
+        ? 'חיסכון לכל ילד'
       : 'קופת גמל'
+  const deletingProductItem = deletingProduct?.kind === 'childSavings'
+    ? `${deletingProduct.fund.accountHolder} (${deletingProduct.fund.fundNumber})`
+    : deletingProduct?.fund.name ?? ''
 
   return (
     <>
@@ -163,7 +196,7 @@ export default function StudyFundsPanel({
             <p className="eyebrow">המוצרים הפנסיוניים שלכם</p>
             <h1 id="pension-products-title">מוצרים פנסיוניים</h1>
             <p>
-              תמונת מצב עדכנית של קרנות ההשתלמות, קופות הגמל וקופות הגמל להשקעה.
+              תמונת מצב עדכנית של קרנות ההשתלמות, קופות הגמל, קופות הגמל להשקעה וחיסכון לכל ילד.
             </p>
           </div>
           <button className="button button-primary" type="button" onClick={openCreateForm}>
@@ -469,6 +502,113 @@ export default function StudyFundsPanel({
             </>
           )}
         </section>
+
+        <section
+          className="pension-product-section child-savings-section"
+          aria-labelledby="child-savings-title"
+        >
+          <div className="pension-product-section-heading">
+            <h2 id="child-savings-title">חיסכון לכל ילד</h2>
+          </div>
+          {childSavingsAccounts.length > 0 && (
+            <section
+              className="study-funds-summary"
+              aria-labelledby="child-savings-summary-title"
+            >
+              <div className="study-funds-summary-total">
+                <h3 id="child-savings-summary-title">סך יתרת חיסכון לכל ילד</h3>
+                <strong>
+                  {formatMoney(
+                    childSavingsAccounts.reduce(
+                      (total, account) => total + account.balanceAgorot,
+                      0,
+                    ),
+                  )}
+                </strong>
+              </div>
+            </section>
+          )}
+          {childSavingsAccounts.length === 0 ? (
+            <div className="study-funds-empty">
+              <strong>עדיין לא הוספתם חשבונות חיסכון לכל ילד</strong>
+              <p>אפשר להוסיף חשבון מהכפתור למעלה.</p>
+            </div>
+          ) : (
+            <>
+              <div className="group-bulk-toggle-row">
+                <button
+                  className="text-button group-bulk-toggle"
+                  type="button"
+                  aria-pressed={allChildSavingsGroupsExpanded}
+                  onClick={() =>
+                    setExpandedChildSavingsGroups(
+                      allChildSavingsGroupsExpanded
+                        ? new Set()
+                        : new Set(childSavingsGroups.map((group) => group.key)),
+                    )
+                  }
+                >
+                  <Icon name="chevron-down" size={14} />
+                  {allChildSavingsGroupsExpanded
+                    ? 'כיווץ כל חשבונות החיסכון'
+                    : 'הרחבת כל חשבונות החיסכון'}
+                </button>
+              </div>
+              <div className="study-funds-table-scroll" ref={childSavingsTableRef}>
+                <table className="study-funds-table child-savings-table" aria-label="חיסכון לכל ילד">
+                  <thead>
+                    <tr>
+                      <th scope="col">שם בעל החשבון</th>
+                      <th scope="col">מספר קופה/עמית</th>
+                      <th scope="col">גוף מנהל</th>
+                      <th scope="col">סכום</th>
+                      <th scope="col">טקסט חופשי</th>
+                      <th scope="col"><span className="visually-hidden">פעולות</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {childSavingsGroups.map((group) => {
+                      const isExpanded = expandedChildSavingsGroups.has(group.key)
+                      return (
+                        <Fragment key={group.key}>
+                          <tr className="study-fund-group-row">
+                            <th colSpan={6} scope="rowgroup">
+                              <button
+                                className="study-fund-group-toggle"
+                                type="button"
+                                aria-expanded={isExpanded}
+                                onClick={() => toggleChildSavingsGroup(group.key)}
+                              >
+                                <Icon name="chevron-down" size={15} />
+                                <span className="study-fund-group-name">{group.accountHolder}</span>
+                                <small>
+                                  {group.funds.length === 1
+                                    ? 'חשבון אחד'
+                                    : `${group.funds.length} חשבונות`}
+                                </small>
+                                <small className="study-fund-group-total">
+                                  סה״כ {formatMoney(group.balanceAgorot)}
+                                </small>
+                              </button>
+                            </th>
+                          </tr>
+                          {isExpanded && group.funds.map((account) => (
+                            <ChildSavingsRow
+                              key={account.id}
+                              account={account}
+                              onEdit={() => openEditForm({ kind: 'childSavings', fund: account })}
+                              onDelete={() => setDeletingProduct({ kind: 'childSavings', fund: account })}
+                            />
+                          ))}
+                        </Fragment>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </section>
       </section>
 
       {showForm && (
@@ -499,7 +639,7 @@ export default function StudyFundsPanel({
               <div>
                 <h2 id="delete-pension-product-title">מחיקת {deletingProductName}</h2>
                 <p id="delete-pension-product-description">
-                  למחוק את המוצר „{deletingProduct.fund.name}”? לא ניתן לשחזר אותו.
+                  למחוק את המוצר „{deletingProductItem}”? לא ניתן לשחזר אותו.
                 </p>
               </div>
             </div>
@@ -638,6 +778,34 @@ function InvestmentProvidentFundRow({
         <ProductActions
           productType="קופת גמל להשקעה"
           productName={fund.name}
+          onEdit={onEdit}
+          onDelete={onDelete}
+        />
+      </td>
+    </tr>
+  )
+}
+
+function ChildSavingsRow({
+  account,
+  onEdit,
+  onDelete,
+}: {
+  account: ChildSavingsAccount
+  onEdit: () => void
+  onDelete: () => void
+}) {
+  return (
+    <tr>
+      <th scope="row">{account.accountHolder}</th>
+      <td>{account.fundNumber}</td>
+      <td>{account.managingBody || '—'}</td>
+      <td className="study-fund-balance">{formatMoney(account.balanceAgorot)}</td>
+      <td className="child-savings-notes">{account.notes || '—'}</td>
+      <td>
+        <ProductActions
+          productType="חיסכון לכל ילד"
+          productName={account.fundNumber}
           onEdit={onEdit}
           onDelete={onDelete}
         />

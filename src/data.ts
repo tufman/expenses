@@ -3,6 +3,7 @@ import type {
   AmountCalculation,
   Budget,
   CategoryOption,
+  ChildSavingsAccount,
   DisplayTransaction,
   ExpenseCategoryGroup,
   InvestmentProvidentFund,
@@ -55,6 +56,7 @@ export const EMPTY_DATA: AppData = {
   studyFunds: [],
   providentFunds: [],
   investmentProvidentFunds: [],
+  childSavingsAccounts: [],
 }
 
 export function normalizeAccountHolder(accountHolder: string): string {
@@ -522,6 +524,27 @@ function isInvestmentProvidentFund(value: unknown): value is InvestmentProvident
   )
 }
 
+type StoredChildSavingsAccount = Omit<ChildSavingsAccount, 'managingBody'> & {
+  managingBody?: string
+}
+
+function isChildSavingsAccount(value: unknown): value is StoredChildSavingsAccount {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    value.id.length > 0 &&
+    typeof value.accountHolder === 'string' &&
+    value.accountHolder.trim().length > 0 &&
+    typeof value.fundNumber === 'string' &&
+    value.fundNumber.trim().length > 0 &&
+    (value.managingBody === undefined || typeof value.managingBody === 'string') &&
+    typeof value.balanceAgorot === 'number' &&
+    Number.isSafeInteger(value.balanceAgorot) &&
+    value.balanceAgorot >= 0 &&
+    typeof value.notes === 'string'
+  )
+}
+
 function linkLegacyRecurringSegments(transactions: Transaction[]): Transaction[] {
   const legacySegments = transactions.filter((transaction) => transaction.recurring && !transaction.seriesId)
   const successors = new Map<string, string[]>()
@@ -681,6 +704,25 @@ export function validateAppData(value: unknown): AppData {
   if (new Set(investmentProvidentFunds.map((fund) => fund.id)).size !== investmentProvidentFunds.length) {
     throw new Error('קובץ הגיבוי מכיל מזהי קופות גמל להשקעה כפולים.')
   }
+  const rawChildSavingsAccounts = value.childSavingsAccounts === undefined
+    ? []
+    : value.childSavingsAccounts
+  if (
+    !Array.isArray(rawChildSavingsAccounts) ||
+    !rawChildSavingsAccounts.every(isChildSavingsAccount)
+  ) {
+    throw new Error('קובץ הגיבוי מכיל חשבונות חיסכון לכל ילד לא תקינים.')
+  }
+  if (
+    new Set(rawChildSavingsAccounts.map((account) => account.id)).size !==
+    rawChildSavingsAccounts.length
+  ) {
+    throw new Error('קובץ הגיבוי מכיל מזהי חיסכון לכל ילד כפולים.')
+  }
+  const childSavingsAccounts: ChildSavingsAccount[] = rawChildSavingsAccounts.map((account) => ({
+    ...account,
+    managingBody: account.managingBody ?? '',
+  }))
 
   const transactions = value.transactions.map((transaction) => {
     let current = transaction
@@ -745,6 +787,7 @@ export function validateAppData(value: unknown): AppData {
     studyFunds,
     providentFunds,
     investmentProvidentFunds,
+    childSavingsAccounts,
   }
 }
 

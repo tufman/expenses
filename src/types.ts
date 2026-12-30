@@ -88,12 +88,28 @@ export interface InvestmentProvidentFund {
 
 export type InvestmentProvidentFundInput = Omit<InvestmentProvidentFund, 'id' | 'updatedAt'>
 
-export type PensionProductKind = 'studyFund' | 'providentFund' | 'investmentProvidentFund'
+export interface ChildSavingsAccount {
+  id: string
+  accountHolder: string
+  fundNumber: string
+  managingBody: string
+  balanceAgorot: number
+  notes: string
+}
+
+export type ChildSavingsAccountInput = Omit<ChildSavingsAccount, 'id'>
+
+export type PensionProductKind =
+  | 'studyFund'
+  | 'providentFund'
+  | 'investmentProvidentFund'
+  | 'childSavings'
 
 export type PensionProductRecord =
   | { kind: 'studyFund'; fund: StudyFund }
   | { kind: 'providentFund'; fund: ProvidentFund }
   | { kind: 'investmentProvidentFund'; fund: InvestmentProvidentFund }
+  | { kind: 'childSavings'; fund: ChildSavingsAccount }
 
 export type PensionProductSubmission =
   | { kind: 'studyFund'; values: StudyFundInput; existingFund: StudyFund | null }
@@ -102,6 +118,11 @@ export type PensionProductSubmission =
       kind: 'investmentProvidentFund'
       values: InvestmentProvidentFundInput
       existingFund: InvestmentProvidentFund | null
+    }
+  | {
+      kind: 'childSavings'
+      values: ChildSavingsAccountInput
+      existingFund: ChildSavingsAccount | null
     }
 
 export interface AppData {
@@ -112,6 +133,7 @@ export interface AppData {
   studyFunds: StudyFund[]
   providentFunds: ProvidentFund[]
   investmentProvidentFunds: InvestmentProvidentFund[]
+  childSavingsAccounts: ChildSavingsAccount[]
 }
 
 export interface DisplayTransaction extends Transaction {

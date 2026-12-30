@@ -13,6 +13,7 @@ import {
   validateAppData,
 } from './data'
 import type {
+  ChildSavingsAccount,
   InvestmentProvidentFund,
   ProvidentFund,
   StudyFund,
@@ -66,6 +67,15 @@ const investmentProvidentFund: InvestmentProvidentFund = {
   monthlyDepositAgorot: null,
   managementFeeBasisPoints: null,
   updatedAt: '2026-12-30',
+}
+
+const childSavingsAccount: ChildSavingsAccount = {
+  id: 'child-savings-1',
+  accountHolder: 'בעל החשבון',
+  fundNumber: '000321',
+  managingBody: 'גוף מנהל',
+  balanceAgorot: 123_456,
+  notes: 'הערה לדוגמה',
 }
 
 describe('recurring transaction series', () => {
@@ -441,6 +451,44 @@ describe('study fund data', () => {
     })
   })
 
+  it('validates child-savings account details and amounts', () => {
+    expect(
+      validateAppData({
+        ...EMPTY_DATA,
+        childSavingsAccounts: [childSavingsAccount],
+      }).childSavingsAccounts,
+    ).toEqual([childSavingsAccount])
+    expect(() =>
+      validateAppData({
+        ...EMPTY_DATA,
+        childSavingsAccounts: [
+          { ...childSavingsAccount, balanceAgorot: -1 },
+        ],
+      }),
+    ).toThrow(/חשבונות חיסכון לכל ילד לא תקינים/)
+    expect(() =>
+      validateAppData({
+        ...EMPTY_DATA,
+        childSavingsAccounts: [
+          { ...childSavingsAccount, fundNumber: ' ' },
+        ],
+      }),
+    ).toThrow(/חשבונות חיסכון לכל ילד לא תקינים/)
+    const legacyAccount = {
+      id: childSavingsAccount.id,
+      accountHolder: childSavingsAccount.accountHolder,
+      fundNumber: childSavingsAccount.fundNumber,
+      balanceAgorot: childSavingsAccount.balanceAgorot,
+      notes: childSavingsAccount.notes,
+    }
+    expect(
+      validateAppData({
+        ...EMPTY_DATA,
+        childSavingsAccounts: [legacyAccount],
+      }).childSavingsAccounts[0].managingBody,
+    ).toBe('')
+  })
+
   it('uses the existing 90-day and 180-day freshness thresholds', () => {
     const today = new Date(2026, 11, 30)
     const daysAgo = (days: number) => {
@@ -480,6 +528,9 @@ describe('study fund data', () => {
 
     expect(loaded.error).toBeNull()
     expect(loaded.data.studyFunds).toEqual([])
+    expect(loaded.data.providentFunds).toEqual([])
+    expect(loaded.data.investmentProvidentFunds).toEqual([])
+    expect(loaded.data.childSavingsAccounts).toEqual([])
     expect(loaded.data.transactions).toHaveLength(1)
     expect(loaded.data.transactions[0]).toMatchObject(legacyTransaction)
   })

@@ -66,6 +66,16 @@ const backupData = {
       updatedAt: '2026-01-01',
     },
   ],
+  childSavingsAccounts: [
+    {
+      id: 'imported-child-savings',
+      accountHolder: 'בעל החשבון',
+      fundNumber: '000111',
+      managingBody: 'גוף מנהל',
+      balanceAgorot: 98_765,
+      notes: 'הערה מהגיבוי',
+    },
+  ],
 }
 
 test.beforeEach(async ({ page }) => {
@@ -230,5 +240,44 @@ test('adds an investment provident fund with no fixed monthly deposit', async ({
     name: 'קופת השקעה Playwright',
     monthlyDepositAgorot: null,
     managementFeeBasisPoints: null,
+  })
+})
+
+test('adds a child-savings account with row edit and delete controls', async ({ page }) => {
+  await page.getByRole('button', { name: 'מוצרים פנסיוניים' }).click()
+  await page.getByRole('button', { name: 'הוספת מוצר פנסיוני' }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'הוספת קרן השתלמות' })
+  await dialog.getByLabel('סוג מוצר').selectOption('childSavings')
+  const childSavingsDialog = page.getByRole('dialog', { name: 'הוספת חיסכון לכל ילד' })
+  await childSavingsDialog.getByLabel(/^מספר קופה\/עמית/).fill('000222')
+  await childSavingsDialog.getByLabel(/^שם בעל החשבון/).fill('בעל בדיקה')
+  await childSavingsDialog.getByLabel(/^הגוף המנהל/).fill('גוף בדיקה')
+  await childSavingsDialog.getByLabel(/^סכום/).fill('987.65')
+  await childSavingsDialog.getByLabel('טקסט חופשי').fill('הערה לבדיקת דפדפן')
+  await childSavingsDialog.getByRole('button', { name: 'שמירת חיסכון לכל ילד' }).click()
+
+  await page.getByRole('button', { name: 'הרחבת כל חשבונות החיסכון' }).click()
+  const row = page.getByRole('row', { name: /000222/ })
+  await expect(row).toContainText('הערה לבדיקת דפדפן')
+  await expect(row).toContainText('גוף בדיקה')
+  await expect(
+    page.getByRole('region', { name: 'סך יתרת חיסכון לכל ילד' }),
+  ).toContainText(/987\.65/)
+  await expect(
+    row.getByRole('button', { name: 'עריכת חיסכון לכל ילד 000222' }),
+  ).toBeVisible()
+  await expect(
+    row.getByRole('button', { name: 'מחיקת חיסכון לכל ילד 000222' }),
+  ).toBeVisible()
+  const savedAccounts = await page.evaluate(() => {
+    const data = localStorage.getItem('bayit-budget-data-v1')
+    return data ? JSON.parse(data).childSavingsAccounts : []
+  })
+  expect(savedAccounts[0]).toMatchObject({
+    fundNumber: '000222',
+    managingBody: 'גוף בדיקה',
+    balanceAgorot: 98_765,
+    notes: 'הערה לבדיקת דפדפן',
   })
 })

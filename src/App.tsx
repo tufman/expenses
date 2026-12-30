@@ -30,6 +30,8 @@ import {
 } from './data'
 import type {
   AppData,
+  ChildSavingsAccount,
+  ChildSavingsAccountInput,
   DisplayTransaction,
   InvestmentProvidentFund,
   InvestmentProvidentFundInput,
@@ -298,13 +300,32 @@ function App() {
     announce(existingFund ? 'פרטי קופת הגמל להשקעה עודכנו.' : 'קופת הגמל להשקעה נוספה.')
   }
 
+  function saveChildSavingsAccount(
+    values: ChildSavingsAccountInput,
+    existingAccount: ChildSavingsAccount | null,
+  ) {
+    const account: ChildSavingsAccount = {
+      ...values,
+      id: existingAccount?.id ?? makeId(),
+    }
+    updateData((current) => ({
+      ...current,
+      childSavingsAccounts: existingAccount
+        ? current.childSavingsAccounts.map((entry) => entry.id === existingAccount.id ? account : entry)
+        : [account, ...current.childSavingsAccounts],
+    }))
+    announce(existingAccount ? 'פרטי חיסכון לכל ילד עודכנו.' : 'חיסכון לכל ילד נוסף.')
+  }
+
   function savePensionProduct(submission: PensionProductSubmission) {
     if (submission.kind === 'studyFund') {
       saveStudyFund(submission.values, submission.existingFund)
     } else if (submission.kind === 'providentFund') {
       saveProvidentFund(submission.values, submission.existingFund)
-    } else {
+    } else if (submission.kind === 'investmentProvidentFund') {
       saveInvestmentProvidentFund(submission.values, submission.existingFund)
+    } else {
+      saveChildSavingsAccount(submission.values, submission.existingFund)
     }
   }
 
@@ -332,10 +353,19 @@ function App() {
     announce('קופת הגמל להשקעה נמחקה.')
   }
 
+  function deleteChildSavingsAccount(account: ChildSavingsAccount) {
+    updateData((current) => ({
+      ...current,
+      childSavingsAccounts: current.childSavingsAccounts.filter((entry) => entry.id !== account.id),
+    }))
+    announce('חיסכון לכל ילד נמחק.')
+  }
+
   function deletePensionProduct(product: PensionProductRecord) {
     if (product.kind === 'studyFund') deleteStudyFund(product.fund)
     else if (product.kind === 'providentFund') deleteProvidentFund(product.fund)
-    else deleteInvestmentProvidentFund(product.fund)
+    else if (product.kind === 'investmentProvidentFund') deleteInvestmentProvidentFund(product.fund)
+    else deleteChildSavingsAccount(product.fund)
   }
 
   function deleteTransaction(transaction: DisplayTransaction) {
@@ -666,6 +696,7 @@ function App() {
             funds={data.studyFunds}
             providentFunds={data.providentFunds}
             investmentProvidentFunds={data.investmentProvidentFunds}
+            childSavingsAccounts={data.childSavingsAccounts}
             onSave={savePensionProduct}
             onDelete={deletePensionProduct}
           />

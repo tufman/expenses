@@ -271,6 +271,74 @@ describe('app user flows', () => {
     ).toEqual([])
   })
 
+  it('creates, edits, and deletes a child-savings account with notes', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'מוצרים פנסיוניים' }))
+    await user.click(screen.getByRole('button', { name: 'הוספת מוצר פנסיוני' }))
+    const dialog = screen.getByRole('dialog', { name: 'הוספת קרן השתלמות' })
+    await user.selectOptions(within(dialog).getByLabelText('סוג מוצר'), 'childSavings')
+    await user.type(within(dialog).getByLabelText(/^מספר קופה\/עמית/), '000321')
+    await user.type(within(dialog).getByLabelText(/^שם בעל החשבון/), 'בעל החשבון')
+    await user.type(within(dialog).getByLabelText(/^הגוף המנהל/), 'גוף מנהל')
+    await user.type(within(dialog).getByLabelText(/^סכום/), '1234.56')
+    await user.type(within(dialog).getByLabelText('טקסט חופשי'), 'חיסכון עבור הילד')
+    await user.click(
+      within(dialog).getByRole('button', { name: 'שמירת חיסכון לכל ילד' }),
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: 'הרחבת כל חשבונות החיסכון' }),
+    )
+    const row = screen.getByRole('row', { name: /000321/ })
+    expect(within(row).getByText('חיסכון עבור הילד')).toBeInTheDocument()
+    expect(within(row).getByText('גוף מנהל')).toBeInTheDocument()
+    const balanceSummary = screen.getByRole('region', {
+      name: 'סך יתרת חיסכון לכל ילד',
+    })
+    expect(within(balanceSummary).getByText(/1,234\.56/)).toBeInTheDocument()
+    expect(
+      within(row).getByRole('button', { name: 'עריכת חיסכון לכל ילד 000321' }),
+    ).toBeInTheDocument()
+    expect(
+      JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').childSavingsAccounts[0],
+    ).toMatchObject({
+      fundNumber: '000321',
+      managingBody: 'גוף מנהל',
+      balanceAgorot: 123_456,
+      notes: 'חיסכון עבור הילד',
+    })
+
+    await user.click(
+      screen.getByRole('button', { name: 'עריכת חיסכון לכל ילד 000321' }),
+    )
+    const editDialog = screen.getByRole('dialog', { name: 'עריכת חיסכון לכל ילד' })
+    await user.clear(within(editDialog).getByLabelText(/^הגוף המנהל/))
+    await user.type(within(editDialog).getByLabelText(/^הגוף המנהל/), 'גוף מנהל מעודכן')
+    await user.clear(within(editDialog).getByLabelText('טקסט חופשי'))
+    await user.type(within(editDialog).getByLabelText('טקסט חופשי'), 'עודכן')
+    await user.click(
+      within(editDialog).getByRole('button', { name: 'שמירת חיסכון לכל ילד' }),
+    )
+    expect(
+      JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').childSavingsAccounts[0],
+    ).toMatchObject({ managingBody: 'גוף מנהל מעודכן', notes: 'עודכן' })
+
+    await user.click(
+      screen.getByRole('button', { name: 'מחיקת חיסכון לכל ילד 000321' }),
+    )
+    const confirmation = screen.getByRole('alertdialog', {
+      name: 'מחיקת חיסכון לכל ילד',
+    })
+    await user.click(
+      within(confirmation).getByRole('button', { name: 'מחיקת חיסכון לכל ילד' }),
+    )
+    expect(
+      JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').childSavingsAccounts,
+    ).toEqual([])
+  })
+
   it('allows one active fund per account holder and changes it from the edit form', async () => {
     const user = userEvent.setup()
     const secondFund: StudyFund = {

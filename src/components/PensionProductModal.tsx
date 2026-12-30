@@ -38,19 +38,30 @@ function parseHundredths(value: string, maximum: number): number | null {
 
 function initialForm(product: PensionProductRecord | null): ProductForm {
   const fund = product?.fund
-  const managementFee = fund?.managementFeeBasisPoints
+  const fundWithDetails =
+    product && product.kind !== 'childSavings' ? product.fund : null
+  const managementFee =
+    product && product.kind !== 'childSavings'
+      ? product.fund.managementFeeBasisPoints
+      : null
   return {
-    name: fund?.name ?? '',
+    name: fundWithDetails?.name ?? '',
     fundNumber: fund?.fundNumber ?? '',
-    managingBody: fund?.managingBody ?? '',
+    managingBody:
+      product?.kind === 'childSavings'
+        ? product.fund.managingBody
+        : fundWithDetails?.managingBody ?? '',
     accountHolder: fund?.accountHolder ?? '',
     balance: fund ? (fund.balanceAgorot / 100).toFixed(2) : '',
     managementFee: typeof managementFee === 'number' ? (managementFee / 100).toFixed(2) : '',
     eligibilityDate:
-      product && product.kind !== 'investmentProvidentFund'
+      product && product.kind !== 'investmentProvidentFund' && product.kind !== 'childSavings'
         ? product.fund.eligibilityDate ?? ''
         : '',
-    notes: product?.kind === 'providentFund' ? product.fund.notes : '',
+    notes:
+      product?.kind === 'providentFund' || product?.kind === 'childSavings'
+        ? product.fund.notes
+        : '',
     monthlyDeposit:
       product?.kind === 'investmentProvidentFund' && product.fund.monthlyDepositAgorot !== null
         ? (product.fund.monthlyDepositAgorot / 100).toFixed(2)
@@ -74,19 +85,22 @@ export default function PensionProductModal({
   const isStudyFund = kind === 'studyFund'
   const isProvidentFund = kind === 'providentFund'
   const isInvestmentProvidentFund = kind === 'investmentProvidentFund'
+  const isChildSavings = kind === 'childSavings'
   const productName = isStudyFund
     ? 'קרן השתלמות'
-    : isInvestmentProvidentFund
-      ? 'קופת גמל להשקעה'
-      : 'קופת גמל'
+    : isProvidentFund
+      ? 'קופת גמל'
+      : isInvestmentProvidentFund
+        ? 'קופת גמל להשקעה'
+        : 'חיסכון לכל ילד'
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (
-      !form.name.trim() ||
-      !form.fundNumber.trim() ||
-      !form.managingBody.trim() ||
       !form.accountHolder.trim()
+      || !form.fundNumber.trim()
+      || !form.managingBody.trim()
+      || (!isChildSavings && !form.name.trim())
     ) {
       setError('יש למלא את כל פרטי המוצר.')
       return
@@ -95,6 +109,21 @@ export default function PensionProductModal({
     const balanceAgorot = parseHundredths(form.balance, Number.MAX_SAFE_INTEGER / 100)
     if (balanceAgorot === null) {
       setError('יש להזין סכום תקין בשקלים, עד שתי ספרות אחרי הנקודה.')
+      return
+    }
+
+    if (isChildSavings) {
+      onSave({
+        kind: 'childSavings',
+        existingFund: product?.kind === 'childSavings' ? product.fund : null,
+        values: {
+          accountHolder: form.accountHolder.trim(),
+          fundNumber: form.fundNumber.trim(),
+          managingBody: form.managingBody.trim(),
+          balanceAgorot,
+          notes: form.notes.trim(),
+        },
+      })
       return
     }
 
@@ -210,19 +239,26 @@ export default function PensionProductModal({
               <option value="studyFund">קרן השתלמות</option>
               <option value="providentFund">קופת גמל</option>
               <option value="investmentProvidentFund">קופת גמל להשקעה</option>
+              <option value="childSavings">חיסכון לכל ילד</option>
             </select>
           </label>
+          {!isChildSavings && (
+            <label className="form-field">
+              <span>שם {isStudyFund ? 'הקרן' : 'הקופה'} <b>*</b></span>
+              <input
+                autoFocus
+                required
+                value={form.name}
+                onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
+              />
+            </label>
+          )}
           <label className="form-field">
-            <span>שם {isStudyFund ? 'הקרן' : 'הקופה'} <b>*</b></span>
-            <input
-              autoFocus
-              required
-              value={form.name}
-              onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
-            />
-          </label>
-          <label className="form-field">
-            <span>מספר {isStudyFund ? 'הקרן' : 'הקופה'} <b>*</b></span>
+            <span>
+              {isChildSavings
+                ? 'מספר קופה/עמית'
+                : `מספר ${isStudyFund ? 'הקרן' : 'הקופה'}`} <b>*</b>
+            </span>
             <input
               required
               value={form.fundNumber}
@@ -255,20 +291,22 @@ export default function PensionProductModal({
               onChange={(event) => setForm((current) => ({ ...current, balance: event.target.value }))}
             />
           </label>
-          <label className="form-field">
-            <span>
-              {isStudyFund ? 'דמי ניהול מההפקדה (% בשנה)' : 'דמי ניהול (% בשנה)'}
-              {isStudyFund && <b> *</b>}
-            </span>
-            <input
-              required={isStudyFund}
-              inputMode="decimal"
-              type="text"
-              value={form.managementFee}
-              onChange={(event) => setForm((current) => ({ ...current, managementFee: event.target.value }))}
-            />
-          </label>
-          {!isInvestmentProvidentFund && (
+          {!isChildSavings && (
+            <label className="form-field">
+              <span>
+                {isStudyFund ? 'דמי ניהול מההפקדה (% בשנה)' : 'דמי ניהול (% בשנה)'}
+                {isStudyFund && <b> *</b>}
+              </span>
+              <input
+                required={isStudyFund}
+                inputMode="decimal"
+                type="text"
+                value={form.managementFee}
+                onChange={(event) => setForm((current) => ({ ...current, managementFee: event.target.value }))}
+              />
+            </label>
+          )}
+          {!isInvestmentProvidentFund && !isChildSavings && (
             <label className="form-field">
               <span>מועד זכאות {isStudyFund && <b>*</b>}</span>
               <input
@@ -292,7 +330,7 @@ export default function PensionProductModal({
                 <small>לכל בעל חשבון יכולה להיות קרן פעילה אחת לכל היותר.</small>
               </span>
             </label>
-          ) : isProvidentFund ? (
+          ) : isProvidentFund || isChildSavings ? (
             <label className="form-field pension-product-notes">
               <span>טקסט חופשי</span>
               <textarea

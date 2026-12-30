@@ -894,6 +894,16 @@ p {
   min-width: 1200px;
 }
 
+.child-savings-table {
+  min-width: 900px;
+}
+
+.child-savings-notes {
+  max-width: 360px;
+  overflow-wrap: anywhere;
+  white-space: normal !important;
+}
+
 .provident-fund-notes {
   max-width: 260px;
   overflow-wrap: anywhere;
