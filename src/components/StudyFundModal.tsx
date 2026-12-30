@@ -6,9 +6,8 @@ import { Icon } from './Icons'
 interface StudyFundModalProps {
   fund: StudyFund | null
   initiallyActive: boolean
-  activeSelectionLocked: boolean
   onClose: () => void
-  onSave: (values: StudyFundInput, isActive: boolean) => void
+  onSave: (values: StudyFundInput) => void
 }
 
 interface FundForm {
@@ -45,7 +44,6 @@ function initialForm(fund: StudyFund | null): FundForm {
 export default function StudyFundModal({
   fund,
   initiallyActive,
-  activeSelectionLocked,
   onClose,
   onSave,
 }: StudyFundModalProps) {
@@ -87,7 +85,8 @@ export default function StudyFundModal({
       balanceAgorot,
       managementFeeBasisPoints,
       eligibilityDate: form.eligibilityDate,
-    }, isActive)
+      isActive,
+    })
   }
 
   return (
@@ -178,17 +177,12 @@ export default function StudyFundModal({
             <input
               type="checkbox"
               checked={isActive}
-              disabled={activeSelectionLocked}
               onChange={(event) => setIsActive(event.target.checked)}
             />
             <span className="custom-checkbox"><Icon name="check" size={13} /></span>
             <span>
               <strong>סימון כקרן הפעילה</strong>
-              <small>
-                {activeSelectionLocked
-                  ? 'חייבת להיות קרן אחת פעילה; כדי להחליף אותה, סמנו קרן אחרת.'
-                  : 'הבחירה תעביר את הסימון לקרן זו.'}
-              </small>
+              <small>לכל בעל חשבון יכולה להיות קרן פעילה אחת לכל היותר.</small>
             </span>
           </label>
           {error && <p className="form-error" role="alert">{error}</p>}

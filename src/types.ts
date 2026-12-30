@@ -54,6 +54,7 @@ export interface StudyFund {
   managementFeeBasisPoints: number
   eligibilityDate: string
   updatedAt: string
+  isActive: boolean
 }
 
 export type StudyFundInput = Omit<StudyFund, 'id' | 'updatedAt'>
@@ -64,7 +65,6 @@ export interface AppData {
   customExpenseCategories: ExpenseCategoryGroup[]
   budgets: Budget[]
   studyFunds: StudyFund[]
-  activeStudyFundId: string | null
 }
 
 export interface DisplayTransaction extends Transaction {

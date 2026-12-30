@@ -36,9 +36,9 @@ const backupData = {
       managementFeeBasisPoints: 55,
       eligibilityDate: '2031-04-15',
       updatedAt: '2026-01-01',
+      isActive: true,
     },
   ],
-  activeStudyFundId: 'imported-study-fund',
 }
 
 test.beforeEach(async ({ page }) => {
@@ -115,6 +115,9 @@ test('creates and persists a study fund in the pension-products view', async ({ 
   await dialog.getByLabel(/^מועד זכאות/).fill('2032-03-01')
   await dialog.getByRole('button', { name: 'שמירת קרן' }).click()
 
+  await expect(page.getByRole('region', { name: 'סך יתרת הקרנות' })).toBeVisible()
+  await expect(page.getByRole('img', { name: /התפלגות היתרה/ })).toBeVisible()
+  await page.getByRole('button', { name: 'הרחבת כל הקרנות' }).click()
   await expect(page.getByRole('row', { name: /קרן Playwright/ })).toBeVisible()
   await expect(page.getByText('פעילה', { exact: true })).toBeVisible()
   await expect(page.getByText('000654', { exact: true })).toHaveClass(/is-active/)
@@ -128,5 +131,6 @@ test('creates and persists a study fund in the pension-products view', async ({ 
 
   await page.reload()
   await page.getByRole('button', { name: 'מוצרים פנסיוניים' }).click()
+  await page.getByRole('button', { name: 'הרחבת כל הקרנות' }).click()
   await expect(page.getByRole('row', { name: /קרן Playwright/ })).toBeVisible()
 })

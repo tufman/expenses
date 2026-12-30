@@ -872,6 +872,101 @@ p {
   font-size: 12px;
 }
 
+.study-funds-summary {
+  margin: 0 20px 16px;
+  padding: 13px 15px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 1.4fr);
+  align-items: center;
+  gap: 12px 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.study-funds-summary-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.study-funds-summary-total h2 {
+  margin: 0;
+  color: var(--muted-strong);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.study-funds-summary-total strong {
+  color: var(--ink);
+  font-size: 17px;
+  white-space: nowrap;
+}
+
+.study-funds-balance-graph {
+  height: 10px;
+  display: flex;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.study-funds-balance-graph span {
+  height: 100%;
+  transition: width 180ms ease;
+}
+
+.study-funds-balance-active,
+.study-funds-legend-active {
+  background: var(--danger);
+}
+
+.study-funds-balance-inactive,
+.study-funds-legend-inactive {
+  background: var(--muted);
+}
+
+.study-funds-summary-legend {
+  grid-column: 1 / -1;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.study-funds-summary-legend > div,
+.study-funds-summary-legend dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.study-funds-summary-legend > div {
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.study-funds-summary-legend dt {
+  color: var(--muted-strong);
+  font-size: 10px;
+}
+
+.study-funds-summary-legend dt i {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+}
+
+.study-funds-summary-legend dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
 .study-funds-empty {
   padding: 44px 20px;
   display: flex;
@@ -931,6 +1026,61 @@ p {
   text-align: right;
 }
 
+.study-fund-group-row th {
+  border-top: 1px solid var(--border);
+  color: var(--ink);
+  background: var(--surface-muted);
+  font-size: 11px;
+  font-weight: 650;
+  text-align: right;
+}
+
+.study-fund-group-toggle {
+  width: 100%;
+  min-height: 37px;
+  padding: 0 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+
+.study-fund-group-toggle > svg {
+  flex: 0 0 auto;
+  color: var(--muted);
+  transition: transform 160ms ease;
+}
+
+.study-fund-group-toggle[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+
+.study-fund-group-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.study-fund-group-toggle small {
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.study-fund-group-name {
+  color: var(--ink);
+}
+
+.study-fund-group-total {
+  color: var(--ink) !important;
+  font-weight: 650 !important;
+}
+
 .study-fund-name {
   display: block;
   width: fit-content;
@@ -957,14 +1107,6 @@ p {
 .study-fund-name.freshness-red,
 .study-fund-freshness.freshness-red {
   background: color-mix(in srgb, var(--danger) 90%, var(--surface));
-}
-
-.study-fund-updated-date {
-  display: block;
-  margin: 3px 5px 0 0;
-  color: var(--muted);
-  font-size: 9px;
-  font-weight: 400;
 }
 
 .study-fund-balance {
@@ -1002,18 +1144,15 @@ p {
   white-space: normal;
 }
 
-.study-fund-mark-updated {
-  display: block;
-  margin-top: 3px;
-  font-size: 9px;
+.study-fund-updated-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
 }
 
 .study-fund-active-field {
   grid-column: 1 / -1;
-}
-
-.study-fund-replacement-field {
-  margin-bottom: 15px;
 }
 
 .study-fund-actions {
@@ -2031,6 +2170,18 @@ p {
   .topbar-inner,
   .dashboard {
     width: calc(100% - 24px);
+  }
+
+  .study-funds-summary {
+    margin-right: 12px;
+    margin-left: 12px;
+    padding: 11px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+  }
+
+  .study-funds-summary-total strong {
+    font-size: 15px;
   }
 
   .brand {

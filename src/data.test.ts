@@ -5,6 +5,7 @@ import {
   applyRecurringDeleteFromMonth,
   applyRecurringEdit,
   getMonthTransactions,
+  getStudyFundBalanceSummary,
   getUpdateFreshnessColor,
   loadAppData,
   localDateString,
@@ -33,6 +34,7 @@ const studyFund: StudyFund = {
   managementFeeBasisPoints: 35,
   eligibilityDate: '2030-01-01',
   updatedAt: '2026-12-30',
+  isActive: true,
 }
 
 describe('recurring transaction series', () => {
@@ -267,24 +269,23 @@ describe('study fund data', () => {
     expect(migrated).toEqual({ ...EMPTY_DATA, studyFunds: [] })
   })
 
-  it('migrates older backups with study funds by selecting the first fund as active', () => {
+  it('migrates older backups into per-fund active flags', () => {
     const migrated = validateAppData({
       ...EMPTY_DATA,
-      studyFunds: [studyFund],
-      activeStudyFundId: undefined,
+      studyFunds: [{ ...studyFund, isActive: undefined }],
+      activeStudyFundId: studyFund.id,
     })
 
-    expect(migrated.activeStudyFundId).toBe(studyFund.id)
+    expect(migrated.studyFunds[0].isActive).toBe(true)
+    const preActiveBackup = validateAppData({
+      ...EMPTY_DATA,
+      studyFunds: [{ ...studyFund, isActive: undefined }],
+    })
+    expect(preActiveBackup.studyFunds[0].isActive).toBe(true)
   })
 
   it('validates study fund amounts, fees, dates, and unique ids', () => {
-    expect(
-      validateAppData({
-        ...EMPTY_DATA,
-        studyFunds: [studyFund],
-        activeStudyFundId: studyFund.id,
-      }).studyFunds,
-    ).toEqual([studyFund])
+    expect(validateAppData({ ...EMPTY_DATA, studyFunds: [studyFund] }).studyFunds).toEqual([studyFund])
     expect(() =>
       validateAppData({
         ...EMPTY_DATA,
@@ -312,10 +313,42 @@ describe('study fund data', () => {
     expect(() =>
       validateAppData({
         ...EMPTY_DATA,
-        studyFunds: [studyFund],
-        activeStudyFundId: 'missing-study-fund',
+        studyFunds: [
+          studyFund,
+          { ...studyFund, id: 'study-fund-2', fundNumber: '000124' },
+        ],
       }),
-    ).toThrow(/קרן פעילה תקינה/)
+    ).toThrow(/יותר מקרן פעילה אחת לאותו בעל חשבון/)
+    expect(
+      validateAppData({
+        ...EMPTY_DATA,
+        studyFunds: [
+          studyFund,
+          {
+            ...studyFund,
+            id: 'study-fund-2',
+            fundNumber: '000124',
+            accountHolder: 'בעלת חשבון',
+          },
+        ],
+      }).studyFunds.filter((fund) => fund.isActive),
+    ).toHaveLength(2)
+  })
+
+  it('sums active, inactive, and total study fund balances', () => {
+    const inactiveFund: StudyFund = {
+      ...studyFund,
+      id: 'study-fund-2',
+      fundNumber: '000456',
+      balanceAgorot: 234_500,
+      isActive: false,
+    }
+
+    expect(getStudyFundBalanceSummary([studyFund, inactiveFund])).toEqual({
+      activeAgorot: 123_456,
+      inactiveAgorot: 234_500,
+      totalAgorot: 357_956,
+    })
   })
 
   it('uses the existing 90-day and 180-day freshness thresholds', () => {

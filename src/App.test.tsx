@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
-import { EMPTY_DATA, STORAGE_KEY } from './data'
+import { EMPTY_DATA, formatDate, formatMoney, STORAGE_KEY } from './data'
 import type { StudyFund } from './types'
 
 vi.mock('./components/DashboardCharts', () => ({
@@ -19,6 +19,7 @@ const staleStudyFund: StudyFund = {
   managementFeeBasisPoints: 35,
   eligibilityDate: '2030-06-01',
   updatedAt: '2025-01-01',
+  isActive: true,
 }
 
 describe('app user flows', () => {
@@ -108,6 +109,7 @@ describe('app user flows', () => {
     })
     await user.click(within(dialog).getByRole('button', { name: 'שמירת קרן' }))
 
+    await user.click(screen.getByRole('button', { name: 'הרחבת כל הקרנות' }))
     expect(screen.getByRole('row', { name: /קרן בדיקה/ })).toBeInTheDocument()
     const createdData = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
     expect(createdData.studyFunds[0]).toMatchObject({
@@ -117,7 +119,7 @@ describe('app user flows', () => {
       eligibilityDate: '2030-06-01',
       updatedAt: '2026-05-15',
     })
-    expect(createdData.activeStudyFundId).toBe(createdData.studyFunds[0].id)
+    expect(createdData.studyFunds[0].isActive).toBe(true)
     expect(screen.getByText('פעילה')).toBeInTheDocument()
     expect(screen.getByText('000123')).toHaveClass('study-fund-number-value', 'is-active')
 
@@ -136,69 +138,89 @@ describe('app user flows', () => {
     await user.click(within(confirmation).getByRole('button', { name: 'מחיקת הקרן' }))
     expect(screen.queryByRole('row', { name: /קרן בדיקה/ })).not.toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').studyFunds).toEqual([])
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').activeStudyFundId).toBeNull()
   })
 
-  it('switches the active fund from the edit form and requires a replacement on deletion', async () => {
+  it('allows one active fund per account holder and changes it from the edit form', async () => {
     const user = userEvent.setup()
     const secondFund: StudyFund = {
       ...staleStudyFund,
       id: 'study-fund-2',
       name: 'קרן שנייה',
       fundNumber: '000456',
+      balanceAgorot: 234_500,
+      isActive: false,
+    }
+    const otherOwnerFund: StudyFund = {
+      ...staleStudyFund,
+      id: 'study-fund-3',
+      name: 'קרן של בעלת חשבון אחרת',
+      fundNumber: '000789',
+      accountHolder: 'בעלת חשבון אחרת',
+      balanceAgorot: 400_000,
     }
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
         ...EMPTY_DATA,
-        studyFunds: [staleStudyFund, secondFund],
-        activeStudyFundId: staleStudyFund.id,
+        studyFunds: [staleStudyFund, secondFund, otherOwnerFund],
       }),
     )
     render(<App />)
 
     await user.click(screen.getByRole('button', { name: 'מוצרים פנסיוניים' }))
+    const ownerGroup = screen.getByRole('button', { name: /בעל החשבון.*2 קרנות/ })
+    expect(ownerGroup).toHaveAttribute('aria-expanded', 'false')
+    await user.click(screen.getByRole('button', { name: 'הרחבת כל הקרנות' }))
+    expect(ownerGroup).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByText('000123')).toHaveClass('is-active')
+    const balanceSummary = screen.getByRole('region', { name: 'סך יתרת הקרנות' })
+    expect(within(balanceSummary).getByText(/5,234\.50/)).toBeInTheDocument()
+    expect(within(balanceSummary).getByText(/2,345/)).toBeInTheDocument()
+    expect(within(balanceSummary).getByText(/7,579\.50/)).toBeInTheDocument()
+    expect(within(balanceSummary).getByRole('img').getAttribute('aria-label')).toContain(
+      formatMoney(757_950),
+    )
+    await user.click(screen.getByRole('button', { name: 'כיווץ כל הקרנות' }))
+    expect(screen.queryByText('000123')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'הרחבת כל הקרנות' }))
+
     await user.click(screen.getByRole('button', { name: 'עריכת קרן קרן שנייה' }))
     const editDialog = screen.getByRole('dialog', { name: 'עריכת קרן השתלמות' })
     await user.click(within(editDialog).getByRole('checkbox', { name: /סימון כקרן הפעילה/ }))
     await user.click(within(editDialog).getByRole('button', { name: 'שמירת קרן' }))
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').activeStudyFundId).toBe(secondFund.id)
+    const savedFunds = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').studyFunds
+    expect(savedFunds.find((fund: StudyFund) => fund.id === staleStudyFund.id).isActive).toBe(false)
+    expect(savedFunds.find((fund: StudyFund) => fund.id === secondFund.id).isActive).toBe(true)
 
     await user.click(screen.getByRole('button', { name: 'מחיקת קרן קרן שנייה' }))
     const confirmation = screen.getByRole('alertdialog', { name: 'מחיקת קרן השתלמות' })
-    const deleteButton = within(confirmation).getByRole('button', { name: 'מחיקת הקרן' })
-    expect(deleteButton).toBeDisabled()
-    await user.selectOptions(
-      within(confirmation).getByLabelText(/הקרן שתסומן כפעילה/),
-      staleStudyFund.id,
-    )
-    await user.click(deleteButton)
+    await user.click(within(confirmation).getByRole('button', { name: 'מחיקת הקרן' }))
 
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').activeStudyFundId).toBe(staleStudyFund.id)
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').studyFunds).toEqual([staleStudyFund])
+    const remainingFunds = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').studyFunds
+    expect(remainingFunds).toHaveLength(2)
+    expect(remainingFunds.find((fund: StudyFund) => fund.id === staleStudyFund.id).isActive).toBe(false)
+    expect(remainingFunds.find((fund: StudyFund) => fund.id === otherOwnerFund.id).isActive).toBe(true)
   })
 
-  it('marks a stale study fund as updated today', async () => {
+  it('shows a study fund update date and freshness without a manual update control', async () => {
     const user = userEvent.setup()
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
         ...EMPTY_DATA,
         studyFunds: [staleStudyFund],
-        activeStudyFundId: staleStudyFund.id,
       }),
     )
     render(<App />)
 
     await user.click(screen.getByRole('button', { name: 'מוצרים פנסיוניים' }))
-    expect(screen.getByText('לא עודכן במשך יותר מ-180 ימים')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'סימון קרן קרן בדיקה כעודכנה היום' }))
-
-    expect(screen.getByText('עודכן במהלך 90 הימים האחרונים')).toBeInTheDocument()
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').studyFunds[0].updatedAt).toBe(
-      '2026-05-15',
-    )
+    await user.click(screen.getByRole('button', { name: 'הרחבת כל הקרנות' }))
+    expect(screen.getByRole('columnheader', { name: 'עודכן לאחרונה' })).toBeInTheDocument()
+    const fundRow = screen.getByRole('row', { name: /קרן בדיקה/ })
+    expect(within(fundRow).getByText(formatDate(staleStudyFund.updatedAt))).toBeInTheDocument()
+    expect(within(fundRow).getByText('לא עודכן במשך יותר מ-180 ימים')).toBeInTheDocument()
+    expect(within(fundRow).queryByRole('button', { name: /עודכנה היום/ })).not.toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').studyFunds[0].updatedAt).toBe('2025-01-01')
   })
 
   it('rejects invalid study fund amounts and management fees', async () => {

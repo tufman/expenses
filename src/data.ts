@@ -51,7 +51,10 @@ export const EMPTY_DATA: AppData = {
   customExpenseCategories: [],
   budgets: [],
   studyFunds: [],
-  activeStudyFundId: null,
+}
+
+export function normalizeAccountHolder(accountHolder: string): string {
+  return accountHolder.trim().replace(/\s+/g, ' ').toLocaleLowerCase('he-IL')
 }
 
 export function getExpenseCategoryGroups(custom: ExpenseCategoryGroup[]): ExpenseCategoryGroup[] {
@@ -140,6 +143,18 @@ export function formatMoney(agorot: number, compact = false): string {
     maximumFractionDigits: compact ? 1 : 2,
     notation: compact ? 'compact' : 'standard',
   }).format(agorot / 100)
+}
+
+export function getStudyFundBalanceSummary(funds: StudyFund[]) {
+  return funds.reduce(
+    (summary, fund) => {
+      summary.totalAgorot += fund.balanceAgorot
+      if (fund.isActive) summary.activeAgorot += fund.balanceAgorot
+      else summary.inactiveAgorot += fund.balanceAgorot
+      return summary
+    },
+    { activeAgorot: 0, inactiveAgorot: 0, totalAgorot: 0 },
+  )
 }
 
 export function formatDate(date: string): string {
@@ -392,7 +407,9 @@ function isBudget(value: unknown): value is Budget {
   )
 }
 
-function isStudyFund(value: unknown): value is StudyFund {
+function isStudyFund(
+  value: unknown,
+): value is Omit<StudyFund, 'isActive'> & { isActive?: boolean } {
   return (
     isRecord(value) &&
     typeof value.id === 'string' &&
@@ -415,7 +432,8 @@ function isStudyFund(value: unknown): value is StudyFund {
     typeof value.eligibilityDate === 'string' &&
     isValidDate(value.eligibilityDate) &&
     typeof value.updatedAt === 'string' &&
-    isValidDate(value.updatedAt)
+    isValidDate(value.updatedAt) &&
+    (value.isActive === undefined || typeof value.isActive === 'boolean')
   )
 }
 
@@ -517,26 +535,47 @@ export function validateAppData(value: unknown): AppData {
   ) {
     throw new Error('קובץ הגיבוי מכיל קטגוריות הוצאות לא תקינות.')
   }
-  const studyFunds = value.studyFunds === undefined ? [] : value.studyFunds
-  if (!Array.isArray(studyFunds) || !studyFunds.every(isStudyFund)) {
+  const rawStudyFunds = value.studyFunds === undefined ? [] : value.studyFunds
+  if (!Array.isArray(rawStudyFunds) || !rawStudyFunds.every(isStudyFund)) {
     throw new Error('קובץ הגיבוי מכיל קרנות השתלמות לא תקינות.')
   }
-  if (new Set(studyFunds.map((fund) => fund.id)).size !== studyFunds.length) {
+  if (new Set(rawStudyFunds.map((fund) => fund.id)).size !== rawStudyFunds.length) {
     throw new Error('קובץ הגיבוי מכיל מזהי קרנות השתלמות כפולים.')
   }
-  let activeStudyFundId: string | null
+  const hasActiveFlags = rawStudyFunds.some((fund) => isRecord(fund) && typeof fund.isActive === 'boolean')
+  let legacyActiveStudyFundId: string | null | undefined
   if (value.activeStudyFundId === undefined) {
-    activeStudyFundId = studyFunds[0]?.id ?? null
+    legacyActiveStudyFundId = undefined
   } else if (value.activeStudyFundId === null || typeof value.activeStudyFundId === 'string') {
-    activeStudyFundId = value.activeStudyFundId
+    legacyActiveStudyFundId = value.activeStudyFundId
   } else {
     throw new Error('קובץ הגיבוי אינו מכיל קרן פעילה תקינה.')
   }
   if (
-    (studyFunds.length === 0 && activeStudyFundId !== null) ||
-    (studyFunds.length > 0 && !studyFunds.some((fund) => fund.id === activeStudyFundId))
+    typeof legacyActiveStudyFundId === 'string' &&
+    !rawStudyFunds.some((fund) => fund.id === legacyActiveStudyFundId)
   ) {
     throw new Error('קובץ הגיבוי אינו מכיל קרן פעילה תקינה.')
+  }
+  const studyFunds: StudyFund[] = rawStudyFunds.map((fund, index) => {
+    const storedActiveFlag = isRecord(fund) ? fund.isActive : undefined
+    const isActive = typeof storedActiveFlag === 'boolean'
+      ? storedActiveFlag
+      : hasActiveFlags
+        ? false
+        : legacyActiveStudyFundId === undefined
+          ? index === 0
+          : fund.id === legacyActiveStudyFundId
+    return { ...fund, isActive }
+  })
+  const activeOwners = new Set<string>()
+  for (const fund of studyFunds) {
+    if (!fund.isActive) continue
+    const ownerKey = normalizeAccountHolder(fund.accountHolder)
+    if (activeOwners.has(ownerKey)) {
+      throw new Error('קובץ הגיבוי מכיל יותר מקרן פעילה אחת לאותו בעל חשבון.')
+    }
+    activeOwners.add(ownerKey)
   }
 
   const transactions = value.transactions.map((transaction) => {
@@ -600,7 +639,6 @@ export function validateAppData(value: unknown): AppData {
     customCategories: { income, expense },
     customExpenseCategories,
     studyFunds,
-    activeStudyFundId,
   }
 }
 

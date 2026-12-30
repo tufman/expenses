@@ -22,6 +22,7 @@ import {
   localDateString,
   monthKey,
   monthLabel,
+  normalizeAccountHolder,
   shiftMonth,
   transactionCategoryKey,
   transactionCategoryLabel,
@@ -232,50 +233,38 @@ function App() {
     announce(editingTransaction ? 'התנועה עודכנה בהצלחה.' : 'התנועה נוספה בהצלחה.')
   }
 
-  function saveStudyFund(values: StudyFundInput, existingFund: StudyFund | null, makeActive: boolean) {
+  function saveStudyFund(values: StudyFundInput, existingFund: StudyFund | null) {
     const fund: StudyFund = {
       ...values,
       id: existingFund?.id ?? makeId(),
       updatedAt: localDateString(new Date()),
     }
     updateData((current) => {
-      const studyFunds = existingFund
+      const updatedFunds = existingFund
         ? current.studyFunds.map((entry) => entry.id === existingFund.id ? fund : entry)
         : [fund, ...current.studyFunds]
+      const ownerKey = normalizeAccountHolder(fund.accountHolder)
+      const studyFunds = fund.isActive
+        ? updatedFunds.map((entry) =>
+            entry.id !== fund.id && normalizeAccountHolder(entry.accountHolder) === ownerKey
+              ? { ...entry, isActive: false }
+              : entry,
+          )
+        : updatedFunds
       return {
         ...current,
         studyFunds,
-        activeStudyFundId: makeActive || current.activeStudyFundId === null
-          ? fund.id
-          : current.activeStudyFundId,
       }
     })
     announce(existingFund ? 'פרטי הקרן עודכנו.' : 'קרן ההשתלמות נוספה.')
   }
 
-  function deleteStudyFund(fund: StudyFund, replacementFundId: string | null) {
-    updateData((current) => {
-      const studyFunds = current.studyFunds.filter((entry) => entry.id !== fund.id)
-      const replacementIsValid = studyFunds.some((entry) => entry.id === replacementFundId)
-      const activeStudyFundId = current.activeStudyFundId === fund.id
-        ? replacementIsValid
-          ? replacementFundId
-          : studyFunds[0]?.id ?? null
-        : current.activeStudyFundId
-      return { ...current, studyFunds, activeStudyFundId }
-    })
-    announce('קרן ההשתלמות נמחקה.')
-  }
-
-  function markStudyFundUpdatedToday(fund: StudyFund) {
-    const updatedAt = localDateString(new Date())
+  function deleteStudyFund(fund: StudyFund) {
     updateData((current) => ({
       ...current,
-      studyFunds: current.studyFunds.map((entry) =>
-        entry.id === fund.id ? { ...entry, updatedAt } : entry,
-      ),
+      studyFunds: current.studyFunds.filter((entry) => entry.id !== fund.id),
     }))
-    announce('תאריך עדכון הקרן עודכן להיום.')
+    announce('קרן ההשתלמות נמחקה.')
   }
 
   function deleteTransaction(transaction: DisplayTransaction) {
@@ -604,10 +593,8 @@ function App() {
         ) : (
           <StudyFundsPanel
             funds={data.studyFunds}
-            activeFundId={data.activeStudyFundId}
             onSave={saveStudyFund}
             onDelete={deleteStudyFund}
-            onMarkUpdated={markStudyFundUpdatedToday}
           />
         )}
       </main>
