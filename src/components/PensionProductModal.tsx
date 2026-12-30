@@ -25,6 +25,12 @@ interface ProductForm {
   eligibilityDate: string
   notes: string
   monthlyDeposit: string
+  managementFeeDeposit: string
+  managementFeeSavings: string
+  determiningSalary: string
+  employeeBenefits: string
+  employerBenefits: string
+  severancePay: string
 }
 
 function parseHundredths(value: string, maximum: number): number | null {
@@ -41,9 +47,11 @@ function initialForm(product: PensionProductRecord | null): ProductForm {
   const fundWithDetails =
     product && product.kind !== 'childSavings' ? product.fund : null
   const managementFee =
-    product && product.kind !== 'childSavings'
+    product?.kind === 'studyFund'
       ? product.fund.managementFeeBasisPoints
-      : null
+      : product?.kind === 'providentFund' || product?.kind === 'investmentProvidentFund'
+        ? product.fund.managementFeeBasisPoints
+        : null
   return {
     name: fundWithDetails?.name ?? '',
     fundNumber: fund?.fundNumber ?? '',
@@ -55,7 +63,7 @@ function initialForm(product: PensionProductRecord | null): ProductForm {
     balance: fund ? (fund.balanceAgorot / 100).toFixed(2) : '',
     managementFee: typeof managementFee === 'number' ? (managementFee / 100).toFixed(2) : '',
     eligibilityDate:
-      product && product.kind !== 'investmentProvidentFund' && product.kind !== 'childSavings'
+      product?.kind === 'studyFund' || product?.kind === 'providentFund'
         ? product.fund.eligibilityDate ?? ''
         : '',
     notes:
@@ -65,6 +73,30 @@ function initialForm(product: PensionProductRecord | null): ProductForm {
     monthlyDeposit:
       product?.kind === 'investmentProvidentFund' && product.fund.monthlyDepositAgorot !== null
         ? (product.fund.monthlyDepositAgorot / 100).toFixed(2)
+        : '',
+    managementFeeDeposit:
+      product?.kind === 'pensionFund'
+        ? (product.fund.managementFeeDepositBasisPoints / 100).toFixed(2)
+        : '',
+    managementFeeSavings:
+      product?.kind === 'pensionFund'
+        ? (product.fund.managementFeeSavingsBasisPoints / 100).toFixed(2)
+        : '',
+    determiningSalary:
+      product?.kind === 'pensionFund'
+        ? (product.fund.determiningSalaryAgorot / 100).toFixed(2)
+        : '',
+    employeeBenefits:
+      product?.kind === 'pensionFund'
+        ? (product.fund.employeeBenefitsAgorot / 100).toFixed(2)
+        : '',
+    employerBenefits:
+      product?.kind === 'pensionFund'
+        ? (product.fund.employerBenefitsAgorot / 100).toFixed(2)
+        : '',
+    severancePay:
+      product?.kind === 'pensionFund'
+        ? (product.fund.severancePayAgorot / 100).toFixed(2)
         : '',
   }
 }
@@ -85,6 +117,7 @@ export default function PensionProductModal({
   const isStudyFund = kind === 'studyFund'
   const isProvidentFund = kind === 'providentFund'
   const isInvestmentProvidentFund = kind === 'investmentProvidentFund'
+  const isPensionFund = kind === 'pensionFund'
   const isChildSavings = kind === 'childSavings'
   const productName = isStudyFund
     ? 'קרן השתלמות'
@@ -92,7 +125,9 @@ export default function PensionProductModal({
       ? 'קופת גמל'
       : isInvestmentProvidentFund
         ? 'קופת גמל להשקעה'
-        : 'חיסכון לכל ילד'
+        : isPensionFund
+          ? 'קרן פנסיה'
+          : 'חיסכון לכל ילד'
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -137,6 +172,53 @@ export default function PensionProductModal({
       managingBody: form.managingBody.trim(),
       accountHolder: form.accountHolder.trim(),
       balanceAgorot,
+    }
+
+    if (isPensionFund) {
+      const managementFeeDepositBasisPoints = parseHundredths(form.managementFeeDeposit, 100)
+      const managementFeeSavingsBasisPoints = parseHundredths(form.managementFeeSavings, 100)
+      const determiningSalaryAgorot = parseHundredths(
+        form.determiningSalary,
+        Number.MAX_SAFE_INTEGER / 100,
+      )
+      const employeeBenefitsAgorot = parseHundredths(
+        form.employeeBenefits,
+        Number.MAX_SAFE_INTEGER / 100,
+      )
+      const employerBenefitsAgorot = parseHundredths(
+        form.employerBenefits,
+        Number.MAX_SAFE_INTEGER / 100,
+      )
+      const severancePayAgorot = parseHundredths(
+        form.severancePay,
+        Number.MAX_SAFE_INTEGER / 100,
+      )
+      if (
+        managementFeeDepositBasisPoints === null ||
+        managementFeeSavingsBasisPoints === null ||
+        determiningSalaryAgorot === null ||
+        employeeBenefitsAgorot === null ||
+        employerBenefitsAgorot === null ||
+        severancePayAgorot === null
+      ) {
+        setError('יש להזין סכומים תקינים ועד שתי ספרות אחרי הנקודה; דמי הניהול צריכים להיות בין 0% ל־100%.')
+        return
+      }
+
+      onSave({
+        kind: 'pensionFund',
+        existingFund: product?.kind === 'pensionFund' ? product.fund : null,
+        values: {
+          ...commonValues,
+          managementFeeDepositBasisPoints,
+          managementFeeSavingsBasisPoints,
+          determiningSalaryAgorot,
+          employeeBenefitsAgorot,
+          employerBenefitsAgorot,
+          severancePayAgorot,
+        },
+      })
+      return
     }
 
     if (isStudyFund) {
@@ -237,6 +319,7 @@ export default function PensionProductModal({
               onChange={(event) => setKind(event.target.value as PensionProductKind)}
             >
               <option value="studyFund">קרן השתלמות</option>
+              <option value="pensionFund">קרן פנסיה</option>
               <option value="providentFund">קופת גמל</option>
               <option value="investmentProvidentFund">קופת גמל להשקעה</option>
               <option value="childSavings">חיסכון לכל ילד</option>
@@ -244,7 +327,7 @@ export default function PensionProductModal({
           </label>
           {!isChildSavings && (
             <label className="form-field">
-              <span>שם {isStudyFund ? 'הקרן' : 'הקופה'} <b>*</b></span>
+              <span>שם {isStudyFund || isPensionFund ? 'הקרן' : 'הקופה'} <b>*</b></span>
               <input
                 autoFocus
                 required
@@ -257,7 +340,7 @@ export default function PensionProductModal({
             <span>
               {isChildSavings
                 ? 'מספר קופה/עמית'
-                : `מספר ${isStudyFund ? 'הקרן' : 'הקופה'}`} <b>*</b>
+                : `מספר ${isStudyFund || isPensionFund ? 'הקרן' : 'הקופה'}`} <b>*</b>
             </span>
             <input
               required
@@ -291,7 +374,7 @@ export default function PensionProductModal({
               onChange={(event) => setForm((current) => ({ ...current, balance: event.target.value }))}
             />
           </label>
-          {!isChildSavings && (
+          {!isChildSavings && !isPensionFund && (
             <label className="form-field">
               <span>
                 {isStudyFund ? 'דמי ניהול מההפקדה (% בשנה)' : 'דמי ניהול (% בשנה)'}
@@ -306,7 +389,7 @@ export default function PensionProductModal({
               />
             </label>
           )}
-          {!isInvestmentProvidentFund && !isChildSavings && (
+          {!isInvestmentProvidentFund && !isChildSavings && !isPensionFund && (
             <label className="form-field">
               <span>מועד זכאות {isStudyFund && <b>*</b>}</span>
               <input
@@ -330,6 +413,81 @@ export default function PensionProductModal({
                 <small>לכל בעל חשבון יכולה להיות קרן פעילה אחת לכל היותר.</small>
               </span>
             </label>
+          ) : isPensionFund ? (
+            <>
+              <label className="form-field">
+                <span>דמי ניהול מהפקדה (%) <b>*</b></span>
+                <input
+                  required
+                  inputMode="decimal"
+                  type="text"
+                  value={form.managementFeeDeposit}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, managementFeeDeposit: event.target.value }))
+                  }
+                />
+              </label>
+              <label className="form-field">
+                <span>דמי ניהול מחיסכון (%) <b>*</b></span>
+                <input
+                  required
+                  inputMode="decimal"
+                  type="text"
+                  value={form.managementFeeSavings}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, managementFeeSavings: event.target.value }))
+                  }
+                />
+              </label>
+              <label className="form-field">
+                <span>סכום משכורת קובעת (₪) <b>*</b></span>
+                <input
+                  required
+                  inputMode="decimal"
+                  type="text"
+                  value={form.determiningSalary}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, determiningSalary: event.target.value }))
+                  }
+                />
+              </label>
+              <label className="form-field">
+                <span>תגמולי עובד (₪) <b>*</b></span>
+                <input
+                  required
+                  inputMode="decimal"
+                  type="text"
+                  value={form.employeeBenefits}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, employeeBenefits: event.target.value }))
+                  }
+                />
+              </label>
+              <label className="form-field">
+                <span>תגמולי מעסיק (₪) <b>*</b></span>
+                <input
+                  required
+                  inputMode="decimal"
+                  type="text"
+                  value={form.employerBenefits}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, employerBenefits: event.target.value }))
+                  }
+                />
+              </label>
+              <label className="form-field">
+                <span>פיצויים (₪) <b>*</b></span>
+                <input
+                  required
+                  inputMode="decimal"
+                  type="text"
+                  value={form.severancePay}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, severancePay: event.target.value }))
+                  }
+                />
+              </label>
+            </>
           ) : isProvidentFund || isChildSavings ? (
             <label className="form-field pension-product-notes">
               <span>טקסט חופשי</span>

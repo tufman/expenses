@@ -7,6 +7,7 @@ import type {
   DisplayTransaction,
   ExpenseCategoryGroup,
   InvestmentProvidentFund,
+  PensionFund,
   ProvidentFund,
   StudyFund,
   Transaction,
@@ -54,6 +55,7 @@ export const EMPTY_DATA: AppData = {
   customExpenseCategories: [],
   budgets: [],
   studyFunds: [],
+  pensionFunds: [],
   providentFunds: [],
   investmentProvidentFunds: [],
   childSavingsAccounts: [],
@@ -345,6 +347,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
+function isNonNegativeSafeInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+}
+
 function isValidDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
   const [year, month, day] = value.split('-').map(Number)
@@ -524,6 +530,63 @@ function isInvestmentProvidentFund(value: unknown): value is InvestmentProvident
   )
 }
 
+type StoredPensionFund = Omit<
+  PensionFund,
+  'employeeBenefitsAgorot' | 'employerBenefitsAgorot' | 'severancePayAgorot'
+> & (
+  | {
+      employeeBenefitsAgorot: number
+      employerBenefitsAgorot: number
+      severancePayAgorot: number
+      employeeContributionAgorot?: never
+      employerContributionAgorot?: never
+    }
+  | {
+      employeeBenefitsAgorot?: undefined
+      employerBenefitsAgorot?: undefined
+      severancePayAgorot?: undefined
+      employeeContributionAgorot: number
+      employerContributionAgorot: number
+    }
+)
+
+function isPensionFund(value: unknown): value is StoredPensionFund {
+  if (!isRecord(value)) return false
+  const hasCurrentAmounts =
+    isNonNegativeSafeInteger(value.employeeBenefitsAgorot) &&
+    isNonNegativeSafeInteger(value.employerBenefitsAgorot) &&
+    isNonNegativeSafeInteger(value.severancePayAgorot)
+  const hasLegacyAmounts =
+    isNonNegativeSafeInteger(value.employeeContributionAgorot) &&
+    isNonNegativeSafeInteger(value.employerContributionAgorot)
+
+  return (
+    typeof value.id === 'string' &&
+    value.id.length > 0 &&
+    typeof value.name === 'string' &&
+    value.name.trim().length > 0 &&
+    typeof value.fundNumber === 'string' &&
+    value.fundNumber.trim().length > 0 &&
+    typeof value.managingBody === 'string' &&
+    value.managingBody.trim().length > 0 &&
+    typeof value.accountHolder === 'string' &&
+    value.accountHolder.trim().length > 0 &&
+    isNonNegativeSafeInteger(value.balanceAgorot) &&
+    typeof value.managementFeeDepositBasisPoints === 'number' &&
+    Number.isSafeInteger(value.managementFeeDepositBasisPoints) &&
+    value.managementFeeDepositBasisPoints >= 0 &&
+    value.managementFeeDepositBasisPoints <= 10_000 &&
+    typeof value.managementFeeSavingsBasisPoints === 'number' &&
+    Number.isSafeInteger(value.managementFeeSavingsBasisPoints) &&
+    value.managementFeeSavingsBasisPoints >= 0 &&
+    value.managementFeeSavingsBasisPoints <= 10_000 &&
+    isNonNegativeSafeInteger(value.determiningSalaryAgorot) &&
+    (hasCurrentAmounts || hasLegacyAmounts) &&
+    typeof value.updatedAt === 'string' &&
+    isValidDate(value.updatedAt)
+  )
+}
+
 type StoredChildSavingsAccount = Omit<ChildSavingsAccount, 'managingBody'> & {
   managingBody?: string
 }
@@ -685,6 +748,39 @@ export function validateAppData(value: unknown): AppData {
     }
     activeOwners.add(ownerKey)
   }
+  const rawPensionFunds = value.pensionFunds === undefined ? [] : value.pensionFunds
+  if (!Array.isArray(rawPensionFunds) || !rawPensionFunds.every(isPensionFund)) {
+    throw new Error('קובץ הגיבוי מכיל קרנות פנסיה לא תקינות.')
+  }
+  if (new Set(rawPensionFunds.map((fund) => fund.id)).size !== rawPensionFunds.length) {
+    throw new Error('קובץ הגיבוי מכיל מזהי קרנות פנסיה כפולים.')
+  }
+  const pensionFunds: PensionFund[] = rawPensionFunds.map((fund) => {
+    const contributionAmounts = typeof fund.employeeBenefitsAgorot === 'number'
+      ? {
+          employeeBenefitsAgorot: fund.employeeBenefitsAgorot,
+          employerBenefitsAgorot: fund.employerBenefitsAgorot,
+          severancePayAgorot: fund.severancePayAgorot,
+        }
+      : {
+          employeeBenefitsAgorot: fund.employeeContributionAgorot,
+          employerBenefitsAgorot: fund.employerContributionAgorot,
+          severancePayAgorot: 0,
+        }
+    return {
+      id: fund.id,
+      name: fund.name,
+      fundNumber: fund.fundNumber,
+      managingBody: fund.managingBody,
+      accountHolder: fund.accountHolder,
+      balanceAgorot: fund.balanceAgorot,
+      managementFeeDepositBasisPoints: fund.managementFeeDepositBasisPoints,
+      managementFeeSavingsBasisPoints: fund.managementFeeSavingsBasisPoints,
+      determiningSalaryAgorot: fund.determiningSalaryAgorot,
+      ...contributionAmounts,
+      updatedAt: fund.updatedAt,
+    }
+  })
   const providentFunds = value.providentFunds === undefined ? [] : value.providentFunds
   if (!Array.isArray(providentFunds) || !providentFunds.every(isProvidentFund)) {
     throw new Error('קובץ הגיבוי מכיל קופות גמל לא תקינות.')
@@ -785,6 +881,7 @@ export function validateAppData(value: unknown): AppData {
     customCategories: { income, expense },
     customExpenseCategories,
     studyFunds,
+    pensionFunds,
     providentFunds,
     investmentProvidentFunds,
     childSavingsAccounts,

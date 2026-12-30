@@ -15,6 +15,7 @@ import {
 import type {
   ChildSavingsAccount,
   InvestmentProvidentFund,
+  PensionFund,
   ProvidentFund,
   StudyFund,
   Transaction,
@@ -42,6 +43,22 @@ const studyFund: StudyFund = {
   eligibilityDate: '2030-01-01',
   updatedAt: '2026-12-30',
   isActive: true,
+}
+
+const pensionFund: PensionFund = {
+  id: 'pension-fund-1',
+  name: 'קרן פנסיה',
+  fundNumber: '000654',
+  managingBody: 'גוף מנהל',
+  accountHolder: 'בעל החשבון',
+  balanceAgorot: 123_456,
+  managementFeeDepositBasisPoints: 25,
+  managementFeeSavingsBasisPoints: 15,
+  determiningSalaryAgorot: 1_000_000,
+  employeeBenefitsAgorot: 60_000,
+  employerBenefitsAgorot: 50_000,
+  severancePayAgorot: 15_000,
+  updatedAt: '2026-12-30',
 }
 
 const providentFund: ProvidentFund = {
@@ -408,6 +425,52 @@ describe('study fund data', () => {
         providentFunds: [{ ...providentFund, eligibilityDate: '2026-02-30' }],
       }),
     ).toThrow(/קופות גמל לא תקינות/)
+  })
+
+  it('validates pension-fund amounts, fees, unique ids, and migrates stored rates', () => {
+    expect(
+      validateAppData({ ...EMPTY_DATA, pensionFunds: [pensionFund] }).pensionFunds,
+    ).toEqual([pensionFund])
+    expect(
+      validateAppData({ ...EMPTY_DATA, pensionFunds: undefined }).pensionFunds,
+    ).toEqual([])
+    expect(() =>
+      validateAppData({
+        ...EMPTY_DATA,
+        pensionFunds: [{ ...pensionFund, employeeBenefitsAgorot: 1.5 }],
+      }),
+    ).toThrow(/קרנות פנסיה לא תקינות/)
+    expect(
+      validateAppData({
+        ...EMPTY_DATA,
+        pensionFunds: [{
+          ...pensionFund,
+          employeeBenefitsAgorot: undefined,
+          employerBenefitsAgorot: undefined,
+          severancePayAgorot: undefined,
+          employeeContributionAgorot: 60_000,
+          employerContributionAgorot: 65_000,
+          employeeContributionBasisPoints: 600,
+          employerContributionBasisPoints: 650,
+        }],
+      }).pensionFunds,
+    ).toEqual([{
+      ...pensionFund,
+      employerBenefitsAgorot: 65_000,
+      severancePayAgorot: 0,
+    }])
+    expect(() =>
+      validateAppData({
+        ...EMPTY_DATA,
+        pensionFunds: [{ ...pensionFund, managementFeeSavingsBasisPoints: 10_001 }],
+      }),
+    ).toThrow(/קרנות פנסיה לא תקינות/)
+    expect(() =>
+      validateAppData({
+        ...EMPTY_DATA,
+        pensionFunds: [pensionFund, { ...pensionFund }],
+      }),
+    ).toThrow(/מזהי קרנות פנסיה כפולים/)
   })
 
   it('validates optional monthly deposits for investment provident funds', () => {

@@ -4,6 +4,7 @@ import type {
   PensionProductRecord,
   PensionProductSubmission,
   InvestmentProvidentFund,
+  PensionFund,
   ProvidentFund,
   StudyFund,
 } from '../types'
@@ -22,6 +23,7 @@ import PensionProductModal from './PensionProductModal'
 
 interface StudyFundsPanelProps {
   funds: StudyFund[]
+  pensionFunds: PensionFund[]
   providentFunds: ProvidentFund[]
   investmentProvidentFunds: InvestmentProvidentFund[]
   childSavingsAccounts: ChildSavingsAccount[]
@@ -57,6 +59,7 @@ function groupByAccountHolder<T extends { accountHolder: string; balanceAgorot: 
 
 export default function StudyFundsPanel({
   funds,
+  pensionFunds,
   providentFunds,
   investmentProvidentFunds,
   childSavingsAccounts,
@@ -68,16 +71,22 @@ export default function StudyFundsPanel({
   const [editingProduct, setEditingProduct] = useState<PensionProductRecord | null>(null)
   const [deletingProduct, setDeletingProduct] = useState<PensionProductRecord | null>(null)
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set())
+  const [expandedPensionGroups, setExpandedPensionGroups] = useState<Set<string>>(() => new Set())
   const [expandedProvidentGroups, setExpandedProvidentGroups] = useState<Set<string>>(() => new Set())
   const [expandedInvestmentProvidentGroups, setExpandedInvestmentProvidentGroups] =
     useState<Set<string>>(() => new Set())
   const [expandedChildSavingsGroups, setExpandedChildSavingsGroups] =
     useState<Set<string>>(() => new Set())
   const studyFundsTableRef = useRef<HTMLDivElement>(null)
+  const pensionFundsTableRef = useRef<HTMLDivElement>(null)
   const providentFundsTableRef = useRef<HTMLDivElement>(null)
   const investmentProvidentFundsTableRef = useRef<HTMLDivElement>(null)
   const childSavingsTableRef = useRef<HTMLDivElement>(null)
   const fundGroups = useMemo(() => groupByAccountHolder(funds), [funds])
+  const pensionFundGroups = useMemo(
+    () => groupByAccountHolder(pensionFunds),
+    [pensionFunds],
+  )
   const providentFundGroups = useMemo(
     () => groupByAccountHolder(providentFunds),
     [providentFunds],
@@ -96,6 +105,9 @@ export default function StudyFundsPanel({
   )
   const allGroupsExpanded =
     fundGroups.length > 0 && fundGroups.every((group) => expandedGroups.has(group.key))
+  const allPensionGroupsExpanded =
+    pensionFundGroups.length > 0 &&
+    pensionFundGroups.every((group) => expandedPensionGroups.has(group.key))
   const allProvidentGroupsExpanded =
     providentFundGroups.length > 0 &&
     providentFundGroups.every((group) => expandedProvidentGroups.has(group.key))
@@ -106,12 +118,13 @@ export default function StudyFundsPanel({
     childSavingsGroups.length > 0 &&
     childSavingsGroups.every((group) => expandedChildSavingsGroups.has(group.key))
   const hasProductData =
-    funds.length + providentFunds.length + investmentProvidentFunds.length + childSavingsAccounts.length > 0
+    funds.length + pensionFunds.length + providentFunds.length + investmentProvidentFunds.length + childSavingsAccounts.length > 0
 
   useLayoutEffect(() => {
     const alignToFirstColumn = () => {
       for (const table of [
         studyFundsTableRef.current,
+        pensionFundsTableRef.current,
         providentFundsTableRef.current,
         investmentProvidentFundsTableRef.current,
         childSavingsTableRef.current,
@@ -124,6 +137,7 @@ export default function StudyFundsPanel({
     return () => window.removeEventListener('resize', alignToFirstColumn)
   }, [
     funds.length,
+    pensionFunds.length,
     providentFunds.length,
     investmentProvidentFunds.length,
     childSavingsAccounts.length,
@@ -147,6 +161,15 @@ export default function StudyFundsPanel({
 
   function toggleGroup(groupKey: string) {
     setExpandedGroups((current) => {
+      const next = new Set(current)
+      if (next.has(groupKey)) next.delete(groupKey)
+      else next.add(groupKey)
+      return next
+    })
+  }
+
+  function togglePensionGroup(groupKey: string) {
+    setExpandedPensionGroups((current) => {
       const next = new Set(current)
       if (next.has(groupKey)) next.delete(groupKey)
       else next.add(groupKey)
@@ -185,6 +208,8 @@ export default function StudyFundsPanel({
     ? 'קרן השתלמות'
     : deletingProduct?.kind === 'investmentProvidentFund'
       ? 'קופת גמל להשקעה'
+      : deletingProduct?.kind === 'pensionFund'
+        ? 'קרן פנסיה'
       : deletingProduct?.kind === 'childSavings'
         ? 'חיסכון לכל ילד'
       : 'קופת גמל'
@@ -200,7 +225,7 @@ export default function StudyFundsPanel({
             <p className="eyebrow">המוצרים הפנסיוניים שלכם</p>
             <h1 id="pension-products-title">מוצרים פנסיוניים</h1>
             <p>
-              תמונת מצב עדכנית של קרנות ההשתלמות, קופות הגמל, קופות הגמל להשקעה וחיסכון לכל ילד.
+              תמונת מצב עדכנית של קרנות הפנסיה, קרנות ההשתלמות, קופות הגמל, קופות הגמל להשקעה וחיסכון לכל ילד.
             </p>
           </div>
           <div className="study-funds-heading-actions">
@@ -220,6 +245,111 @@ export default function StudyFundsPanel({
             </button>
           </div>
         </div>
+
+        <section className="pension-product-section pension-funds-section" aria-labelledby="pension-funds-title">
+          <div className="pension-product-section-heading">
+            <h2 id="pension-funds-title">קרנות פנסיה</h2>
+          </div>
+          {pensionFunds.length > 0 && (
+            <section className="study-funds-summary" aria-labelledby="pension-funds-summary-title">
+              <div className="study-funds-summary-total">
+                <h3 id="pension-funds-summary-title">סך יתרת קרנות הפנסיה</h3>
+                <strong>
+                  {formatMoney(
+                    pensionFunds.reduce((total, fund) => total + fund.balanceAgorot, 0),
+                  )}
+                </strong>
+              </div>
+            </section>
+          )}
+          {pensionFunds.length === 0 ? (
+            <div className="study-funds-empty">
+              <strong>עדיין לא הוספתם קרנות פנסיה</strong>
+              <p>אפשר להוסיף קרן פנסיה מהכפתור למעלה.</p>
+            </div>
+          ) : showProductDetails ? (
+            <>
+              <div className="group-bulk-toggle-row">
+                <button
+                  className="text-button group-bulk-toggle"
+                  type="button"
+                  aria-pressed={allPensionGroupsExpanded}
+                  onClick={() =>
+                    setExpandedPensionGroups(
+                      allPensionGroupsExpanded
+                        ? new Set()
+                        : new Set(pensionFundGroups.map((group) => group.key)),
+                    )
+                  }
+                >
+                  <Icon name="chevron-down" size={14} />
+                  {allPensionGroupsExpanded ? 'כיווץ כל קרנות הפנסיה' : 'הרחבת כל קרנות הפנסיה'}
+                </button>
+              </div>
+              <div className="study-funds-table-scroll" ref={pensionFundsTableRef}>
+                <table className="study-funds-table pension-funds-table" aria-label="קרנות פנסיה">
+                  <thead>
+                    <tr>
+                      <th scope="col">שם בעל החשבון</th>
+                      <th scope="col">שם הקרן</th>
+                      <th scope="col">מספר הקרן</th>
+                      <th scope="col">גוף מנהל</th>
+                      <th scope="col">סכום</th>
+                      <th scope="col">דמי ניהול מהפקדה</th>
+                      <th scope="col">דמי ניהול מחיסכון</th>
+                      <th scope="col">סכום משכורת קובעת</th>
+                      <th scope="col">תגמולי עובד</th>
+                      <th scope="col">% הפקדות עובד</th>
+                      <th scope="col">תגמולי מעסיק</th>
+                      <th scope="col">פיצויים</th>
+                      <th scope="col">% הפקדות מעסיק</th>
+                      <th scope="col">עודכן לאחרונה</th>
+                      <th scope="col"><span className="visually-hidden">פעולות</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pensionFundGroups.map((group) => {
+                      const isExpanded = expandedPensionGroups.has(group.key)
+                      return (
+                        <Fragment key={group.key}>
+                          <tr className="study-fund-group-row">
+                            <th colSpan={15} scope="rowgroup">
+                              <button
+                                className="study-fund-group-toggle"
+                                type="button"
+                                aria-expanded={isExpanded}
+                                onClick={() => togglePensionGroup(group.key)}
+                              >
+                                <Icon name="chevron-down" size={15} />
+                                <span className="study-fund-group-name">{group.accountHolder}</span>
+                                <small>
+                                  {group.funds.length === 1
+                                    ? 'קרן פנסיה אחת'
+                                    : `${group.funds.length} קרנות פנסיה`}
+                                </small>
+                                <small className="study-fund-group-total">
+                                  סה״כ {formatMoney(group.balanceAgorot)}
+                                </small>
+                              </button>
+                            </th>
+                          </tr>
+                          {isExpanded && group.funds.map((fund) => (
+                            <PensionFundRow
+                              key={fund.id}
+                              fund={fund}
+                              onEdit={() => openEditForm({ kind: 'pensionFund', fund })}
+                              onDelete={() => setDeletingProduct({ kind: 'pensionFund', fund })}
+                            />
+                          ))}
+                        </Fragment>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : null}
+        </section>
 
         <section className="pension-product-section" aria-labelledby="study-funds-title">
           <div className="pension-product-section-heading">
@@ -717,6 +847,66 @@ function StudyFundRow({
       <td><ProductActions productType="קרן" productName={fund.name} onEdit={onEdit} onDelete={onDelete} /></td>
     </tr>
   )
+}
+
+function PensionFundRow({
+  fund,
+  onEdit,
+  onDelete,
+}: {
+  fund: PensionFund
+  onEdit: () => void
+  onDelete: () => void
+}) {
+  const freshnessColor = getUpdateFreshnessColor(fund.updatedAt)
+  const freshnessLabel = getUpdateFreshnessLabel(freshnessColor)
+
+  return (
+    <tr>
+      <th scope="row">{fund.accountHolder}</th>
+      <td>
+        <strong className={`study-fund-name freshness-${freshnessColor}`} title={freshnessLabel}>
+          {fund.name}
+        </strong>
+      </td>
+      <td>{fund.fundNumber}</td>
+      <td>{fund.managingBody}</td>
+      <td className="study-fund-balance">{formatMoney(fund.balanceAgorot)}</td>
+      <td>{(fund.managementFeeDepositBasisPoints / 100).toFixed(2)}%</td>
+      <td>{(fund.managementFeeSavingsBasisPoints / 100).toFixed(2)}%</td>
+      <td>{formatMoney(fund.determiningSalaryAgorot)}</td>
+      <td>{formatMoney(fund.employeeBenefitsAgorot)}</td>
+      <td>{formatContributionRate(fund.employeeBenefitsAgorot, fund.determiningSalaryAgorot)}</td>
+      <td>{formatMoney(fund.employerBenefitsAgorot)}</td>
+      <td>{formatMoney(fund.severancePayAgorot)}</td>
+      <td>
+        {formatContributionRate(
+          fund.employerBenefitsAgorot + fund.severancePayAgorot,
+          fund.determiningSalaryAgorot,
+        )}
+      </td>
+      <td>
+        <UpdatedDateCell
+          updatedAt={fund.updatedAt}
+          freshnessColor={freshnessColor}
+          freshnessLabel={freshnessLabel}
+        />
+      </td>
+      <td>
+        <ProductActions
+          productType="קרן פנסיה"
+          productName={fund.name}
+          onEdit={onEdit}
+          onDelete={onDelete}
+        />
+      </td>
+    </tr>
+  )
+}
+
+function formatContributionRate(contributionAgorot: number, salaryAgorot: number): string {
+  if (salaryAgorot <= 0) return '—'
+  return `${((contributionAgorot / salaryAgorot) * 100).toFixed(2)}%`
 }
 
 function ProvidentFundRow({

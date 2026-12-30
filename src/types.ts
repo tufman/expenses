@@ -99,16 +99,36 @@ export interface ChildSavingsAccount {
 
 export type ChildSavingsAccountInput = Omit<ChildSavingsAccount, 'id'>
 
+export interface PensionFund {
+  id: string
+  name: string
+  fundNumber: string
+  managingBody: string
+  accountHolder: string
+  balanceAgorot: number
+  managementFeeDepositBasisPoints: number
+  managementFeeSavingsBasisPoints: number
+  determiningSalaryAgorot: number
+  employeeBenefitsAgorot: number
+  employerBenefitsAgorot: number
+  severancePayAgorot: number
+  updatedAt: string
+}
+
+export type PensionFundInput = Omit<PensionFund, 'id' | 'updatedAt'>
+
 export type PensionProductKind =
   | 'studyFund'
   | 'providentFund'
   | 'investmentProvidentFund'
+  | 'pensionFund'
   | 'childSavings'
 
 export type PensionProductRecord =
   | { kind: 'studyFund'; fund: StudyFund }
   | { kind: 'providentFund'; fund: ProvidentFund }
   | { kind: 'investmentProvidentFund'; fund: InvestmentProvidentFund }
+  | { kind: 'pensionFund'; fund: PensionFund }
   | { kind: 'childSavings'; fund: ChildSavingsAccount }
 
 export type PensionProductSubmission =
@@ -118,6 +138,11 @@ export type PensionProductSubmission =
       kind: 'investmentProvidentFund'
       values: InvestmentProvidentFundInput
       existingFund: InvestmentProvidentFund | null
+    }
+  | {
+      kind: 'pensionFund'
+      values: PensionFundInput
+      existingFund: PensionFund | null
     }
   | {
       kind: 'childSavings'
@@ -131,6 +156,7 @@ export interface AppData {
   customExpenseCategories: ExpenseCategoryGroup[]
   budgets: Budget[]
   studyFunds: StudyFund[]
+  pensionFunds: PensionFund[]
   providentFunds: ProvidentFund[]
   investmentProvidentFunds: InvestmentProvidentFund[]
   childSavingsAccounts: ChildSavingsAccount[]

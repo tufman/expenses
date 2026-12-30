@@ -892,6 +892,10 @@ p {
   font-size: 16px;
 }
 
+.pension-funds-table {
+  min-width: 1800px;
+}
+
 .provident-funds-table {
   min-width: 1360px;
 }

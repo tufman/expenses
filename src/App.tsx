@@ -35,6 +35,8 @@ import type {
   DisplayTransaction,
   InvestmentProvidentFund,
   InvestmentProvidentFundInput,
+  PensionFund,
+  PensionFundInput,
   PensionProductRecord,
   PensionProductSubmission,
   ProvidentFund,
@@ -300,6 +302,21 @@ function App() {
     announce(existingFund ? 'פרטי קופת הגמל להשקעה עודכנו.' : 'קופת הגמל להשקעה נוספה.')
   }
 
+  function savePensionFund(values: PensionFundInput, existingFund: PensionFund | null) {
+    const fund: PensionFund = {
+      ...values,
+      id: existingFund?.id ?? makeId(),
+      updatedAt: localDateString(new Date()),
+    }
+    updateData((current) => ({
+      ...current,
+      pensionFunds: existingFund
+        ? current.pensionFunds.map((entry) => entry.id === existingFund.id ? fund : entry)
+        : [fund, ...current.pensionFunds],
+    }))
+    announce(existingFund ? 'פרטי קרן הפנסיה עודכנו.' : 'קרן הפנסיה נוספה.')
+  }
+
   function saveChildSavingsAccount(
     values: ChildSavingsAccountInput,
     existingAccount: ChildSavingsAccount | null,
@@ -324,6 +341,8 @@ function App() {
       saveProvidentFund(submission.values, submission.existingFund)
     } else if (submission.kind === 'investmentProvidentFund') {
       saveInvestmentProvidentFund(submission.values, submission.existingFund)
+    } else if (submission.kind === 'pensionFund') {
+      savePensionFund(submission.values, submission.existingFund)
     } else {
       saveChildSavingsAccount(submission.values, submission.existingFund)
     }
@@ -353,6 +372,14 @@ function App() {
     announce('קופת הגמל להשקעה נמחקה.')
   }
 
+  function deletePensionFund(fund: PensionFund) {
+    updateData((current) => ({
+      ...current,
+      pensionFunds: current.pensionFunds.filter((entry) => entry.id !== fund.id),
+    }))
+    announce('קרן הפנסיה נמחקה.')
+  }
+
   function deleteChildSavingsAccount(account: ChildSavingsAccount) {
     updateData((current) => ({
       ...current,
@@ -365,6 +392,7 @@ function App() {
     if (product.kind === 'studyFund') deleteStudyFund(product.fund)
     else if (product.kind === 'providentFund') deleteProvidentFund(product.fund)
     else if (product.kind === 'investmentProvidentFund') deleteInvestmentProvidentFund(product.fund)
+    else if (product.kind === 'pensionFund') deletePensionFund(product.fund)
     else deleteChildSavingsAccount(product.fund)
   }
 
@@ -694,6 +722,7 @@ function App() {
         ) : (
           <StudyFundsPanel
             funds={data.studyFunds}
+            pensionFunds={data.pensionFunds}
             providentFunds={data.providentFunds}
             investmentProvidentFunds={data.investmentProvidentFunds}
             childSavingsAccounts={data.childSavingsAccounts}

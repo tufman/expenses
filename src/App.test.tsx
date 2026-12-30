@@ -97,6 +97,21 @@ describe('app user flows', () => {
       JSON.stringify({
         ...EMPTY_DATA,
         studyFunds: [staleStudyFund],
+        pensionFunds: [{
+          id: 'pension-fund-hidden',
+          name: 'קרן פנסיה',
+          fundNumber: '000654',
+          managingBody: 'גוף מנהל',
+          accountHolder: 'בעל החשבון',
+          balanceAgorot: 100_000,
+          managementFeeDepositBasisPoints: 25,
+          managementFeeSavingsBasisPoints: 15,
+          determiningSalaryAgorot: 1_000_000,
+          employeeBenefitsAgorot: 60_000,
+          employerBenefitsAgorot: 50_000,
+          severancePayAgorot: 15_000,
+          updatedAt: '2026-05-01',
+        }],
         providentFunds: [{
           id: 'provident-fund-hidden',
           name: 'קופת גמל',
@@ -134,6 +149,7 @@ describe('app user flows', () => {
     await user.click(screen.getByRole('button', { name: 'מוצרים פנסיוניים' }))
 
     const tableNames = [
+      'קרנות פנסיה',
       'קרנות השתלמות',
       'קופות גמל',
       'קופות גמל להשקעה',
@@ -143,6 +159,7 @@ describe('app user flows', () => {
       expect(screen.queryByRole('table', { name })).not.toBeInTheDocument()
     }
     expect(screen.getByRole('region', { name: 'סך יתרת הקרנות' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'סך יתרת קרנות הפנסיה' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'סך יתרת קופות הגמל' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'סיכום קופות גמל להשקעה' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'סך יתרת חיסכון לכל ילד' })).toBeInTheDocument()
@@ -271,6 +288,82 @@ describe('app user flows', () => {
     await user.click(within(confirmation).getByRole('button', { name: 'מחיקת קופת גמל' }))
     expect(screen.queryByRole('row', { name: /קופת בדיקה/ })).not.toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').providentFunds).toEqual([])
+  })
+
+  it('creates, edits, and deletes a pension fund and shows its total', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'מוצרים פנסיוניים' }))
+    await user.click(screen.getByRole('button', { name: 'הוספת מוצר פנסיוני' }))
+    const createDialog = screen.getByRole('dialog', { name: 'הוספת קרן השתלמות' })
+    await user.selectOptions(within(createDialog).getByLabelText('סוג מוצר'), 'pensionFund')
+    const dialog = screen.getByRole('dialog', { name: 'הוספת קרן פנסיה' })
+    await user.type(within(dialog).getByLabelText(/^שם הקרן/), 'קרן פנסיה בדיקה')
+    await user.type(within(dialog).getByLabelText(/^מספר הקרן/), '000654')
+    await user.type(within(dialog).getByLabelText(/^הגוף המנהל/), 'גוף מנהל')
+    await user.type(within(dialog).getByLabelText(/^שם בעל החשבון/), 'בעל החשבון')
+    await user.type(within(dialog).getByLabelText(/^סכום \(₪\)/), '1234.56')
+    await user.type(within(dialog).getByLabelText(/^דמי ניהול מהפקדה/), '0.25')
+    await user.type(within(dialog).getByLabelText(/^דמי ניהול מחיסכון/), '0.15')
+    await user.type(within(dialog).getByLabelText(/^סכום משכורת קובעת/), '10000')
+    await user.type(within(dialog).getByLabelText(/^תגמולי עובד/), '600')
+    await user.type(within(dialog).getByLabelText(/^תגמולי מעסיק/), '500')
+    await user.type(within(dialog).getByLabelText(/^פיצויים/), '150')
+    expect(within(dialog).queryByLabelText(/^% הפקדות עובד/)).not.toBeInTheDocument()
+    expect(within(dialog).queryByLabelText(/^% הפקדות מעביד/)).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'שמירת קרן פנסיה' }))
+
+    const summary = screen.getByRole('region', { name: 'סך יתרת קרנות הפנסיה' })
+    expect(within(summary).getByText(/1,234\.56/)).toBeInTheDocument()
+    const savedFund = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').pensionFunds[0]
+    expect(savedFund).toMatchObject({
+      fundNumber: '000654',
+      balanceAgorot: 123_456,
+      managementFeeDepositBasisPoints: 25,
+      managementFeeSavingsBasisPoints: 15,
+      determiningSalaryAgorot: 1_000_000,
+      employeeBenefitsAgorot: 60_000,
+      employerBenefitsAgorot: 50_000,
+      severancePayAgorot: 15_000,
+      updatedAt: '2026-05-15',
+    })
+    expect(savedFund).not.toHaveProperty('employeeContributionBasisPoints')
+    expect(savedFund).not.toHaveProperty('employerContributionBasisPoints')
+    expect(savedFund).not.toHaveProperty('employeeContributionAgorot')
+    expect(savedFund).not.toHaveProperty('employerContributionAgorot')
+
+    await user.click(screen.getByRole('button', { name: 'הצגת פרטים' }))
+    await user.click(screen.getByRole('button', { name: 'הרחבת כל קרנות הפנסיה' }))
+    const row = screen.getByRole('row', { name: /קרן פנסיה בדיקה/ })
+    expect(within(row).getByText('0.25%')).toBeInTheDocument()
+    expect(within(row).getByText('0.15%')).toBeInTheDocument()
+    expect(within(row).getByText('6.00%')).toBeInTheDocument()
+    expect(within(row).getByText('6.50%')).toBeInTheDocument()
+    expect(within(row).getByRole('button', { name: 'עריכת קרן פנסיה קרן פנסיה בדיקה' }))
+      .toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'עריכת קרן פנסיה קרן פנסיה בדיקה' }))
+    const editDialog = screen.getByRole('dialog', { name: 'עריכת קרן פנסיה' })
+    await user.clear(within(editDialog).getByLabelText(/^סכום משכורת קובעת/))
+    await user.type(within(editDialog).getByLabelText(/^סכום משכורת קובעת/), '11000')
+    await user.click(within(editDialog).getByRole('button', { name: 'שמירת קרן פנסיה' }))
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').pensionFunds[0])
+      .toMatchObject({ determiningSalaryAgorot: 1_100_000 })
+    expect(within(row).getByText('5.45%')).toBeInTheDocument()
+    expect(within(row).getByText('5.91%')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'עריכת קרן פנסיה קרן פנסיה בדיקה' }))
+    const zeroSalaryDialog = screen.getByRole('dialog', { name: 'עריכת קרן פנסיה' })
+    await user.clear(within(zeroSalaryDialog).getByLabelText(/^סכום משכורת קובעת/))
+    await user.type(within(zeroSalaryDialog).getByLabelText(/^סכום משכורת קובעת/), '0')
+    await user.click(within(zeroSalaryDialog).getByRole('button', { name: 'שמירת קרן פנסיה' }))
+    expect(within(row).getAllByText('—')).toHaveLength(2)
+
+    await user.click(screen.getByRole('button', { name: 'מחיקת קרן פנסיה קרן פנסיה בדיקה' }))
+    const confirmation = screen.getByRole('alertdialog', { name: 'מחיקת קרן פנסיה' })
+    await user.click(within(confirmation).getByRole('button', { name: 'מחיקת קרן פנסיה' }))
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').pensionFunds).toEqual([])
   })
 
   it('creates, edits, and deletes an investment provident fund with an optional monthly deposit', async () => {

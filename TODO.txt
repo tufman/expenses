@@ -1,4 +1,7 @@
-Tests.
+Tests. npm.cmd test npm.cmd run test:e2e
+Add Maslulei hashkaha for Keren Pensions.
+
+90, 180 - from configurations
 Summarize the project? co pilot instructions? dev.instructions? README?
 Refactor??
 
