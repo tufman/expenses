@@ -5,6 +5,7 @@ import type {
   CategoryOption,
   DisplayTransaction,
   ExpenseCategoryGroup,
+  InvestmentProvidentFund,
   ProvidentFund,
   StudyFund,
   Transaction,
@@ -53,6 +54,7 @@ export const EMPTY_DATA: AppData = {
   budgets: [],
   studyFunds: [],
   providentFunds: [],
+  investmentProvidentFunds: [],
 }
 
 export function normalizeAccountHolder(accountHolder: string): string {
@@ -156,6 +158,17 @@ export function getStudyFundBalanceSummary(funds: StudyFund[]) {
       return summary
     },
     { activeAgorot: 0, inactiveAgorot: 0, totalAgorot: 0 },
+  )
+}
+
+export function getInvestmentProvidentFundSummary(funds: InvestmentProvidentFund[]) {
+  return funds.reduce(
+    (summary, fund) => {
+      summary.balanceAgorot += fund.balanceAgorot
+      summary.monthlyDepositAgorot += fund.monthlyDepositAgorot ?? 0
+      return summary
+    },
+    { balanceAgorot: 0, monthlyDepositAgorot: 0 },
   )
 }
 
@@ -471,6 +484,44 @@ function isProvidentFund(value: unknown): value is ProvidentFund {
   )
 }
 
+function isInvestmentProvidentFund(value: unknown): value is InvestmentProvidentFund {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    value.id.length > 0 &&
+    typeof value.name === 'string' &&
+    value.name.trim().length > 0 &&
+    typeof value.fundNumber === 'string' &&
+    value.fundNumber.trim().length > 0 &&
+    typeof value.managingBody === 'string' &&
+    value.managingBody.trim().length > 0 &&
+    typeof value.accountHolder === 'string' &&
+    value.accountHolder.trim().length > 0 &&
+    typeof value.balanceAgorot === 'number' &&
+    Number.isSafeInteger(value.balanceAgorot) &&
+    value.balanceAgorot >= 0 &&
+    (
+      value.monthlyDepositAgorot === null ||
+      (
+        typeof value.monthlyDepositAgorot === 'number' &&
+        Number.isSafeInteger(value.monthlyDepositAgorot) &&
+        value.monthlyDepositAgorot >= 0
+      )
+    ) &&
+    (
+      value.managementFeeBasisPoints === null ||
+      (
+        typeof value.managementFeeBasisPoints === 'number' &&
+        Number.isSafeInteger(value.managementFeeBasisPoints) &&
+        value.managementFeeBasisPoints >= 0 &&
+        value.managementFeeBasisPoints <= 10_000
+      )
+    ) &&
+    typeof value.updatedAt === 'string' &&
+    isValidDate(value.updatedAt)
+  )
+}
+
 function linkLegacyRecurringSegments(transactions: Transaction[]): Transaction[] {
   const legacySegments = transactions.filter((transaction) => transaction.recurring && !transaction.seriesId)
   const successors = new Map<string, string[]>()
@@ -618,6 +669,18 @@ export function validateAppData(value: unknown): AppData {
   if (new Set(providentFunds.map((fund) => fund.id)).size !== providentFunds.length) {
     throw new Error('קובץ הגיבוי מכיל מזהי קופות גמל כפולים.')
   }
+  const investmentProvidentFunds = value.investmentProvidentFunds === undefined
+    ? []
+    : value.investmentProvidentFunds
+  if (
+    !Array.isArray(investmentProvidentFunds) ||
+    !investmentProvidentFunds.every(isInvestmentProvidentFund)
+  ) {
+    throw new Error('קובץ הגיבוי מכיל קופות גמל להשקעה לא תקינות.')
+  }
+  if (new Set(investmentProvidentFunds.map((fund) => fund.id)).size !== investmentProvidentFunds.length) {
+    throw new Error('קובץ הגיבוי מכיל מזהי קופות גמל להשקעה כפולים.')
+  }
 
   const transactions = value.transactions.map((transaction) => {
     let current = transaction
@@ -681,6 +744,7 @@ export function validateAppData(value: unknown): AppData {
     customExpenseCategories,
     studyFunds,
     providentFunds,
+    investmentProvidentFunds,
   }
 }
 

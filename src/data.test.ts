@@ -4,6 +4,7 @@ import {
   STORAGE_KEY,
   applyRecurringDeleteFromMonth,
   applyRecurringEdit,
+  getInvestmentProvidentFundSummary,
   getMonthTransactions,
   getStudyFundBalanceSummary,
   getUpdateFreshnessColor,
@@ -11,7 +12,12 @@ import {
   localDateString,
   validateAppData,
 } from './data'
-import type { ProvidentFund, StudyFund, Transaction } from './types'
+import type {
+  InvestmentProvidentFund,
+  ProvidentFund,
+  StudyFund,
+  Transaction,
+} from './types'
 
 const recurringExpense: Transaction = {
   id: 'rent-series',
@@ -48,6 +54,18 @@ const providentFund: ProvidentFund = {
   eligibilityDate: null,
   updatedAt: '2026-12-30',
   notes: 'הערה לדוגמה',
+}
+
+const investmentProvidentFund: InvestmentProvidentFund = {
+  id: 'investment-provident-fund-1',
+  name: 'קופת גמל להשקעה',
+  fundNumber: '000456',
+  managingBody: 'גוף מנהל',
+  accountHolder: 'בעל החשבון',
+  balanceAgorot: 345_678,
+  monthlyDepositAgorot: null,
+  managementFeeBasisPoints: null,
+  updatedAt: '2026-12-30',
 }
 
 describe('recurring transaction series', () => {
@@ -380,6 +398,47 @@ describe('study fund data', () => {
         providentFunds: [{ ...providentFund, eligibilityDate: '2026-02-30' }],
       }),
     ).toThrow(/קופות גמל לא תקינות/)
+  })
+
+  it('validates optional monthly deposits for investment provident funds', () => {
+    expect(
+      validateAppData({
+        ...EMPTY_DATA,
+        investmentProvidentFunds: [investmentProvidentFund],
+      }).investmentProvidentFunds,
+    ).toEqual([investmentProvidentFund])
+    expect(() =>
+      validateAppData({
+        ...EMPTY_DATA,
+        investmentProvidentFunds: [
+          { ...investmentProvidentFund, monthlyDepositAgorot: -1 },
+        ],
+      }),
+    ).toThrow(/קופות גמל להשקעה לא תקינות/)
+    expect(() =>
+      validateAppData({
+        ...EMPTY_DATA,
+        investmentProvidentFunds: [
+          { ...investmentProvidentFund, monthlyDepositAgorot: 1.5 },
+        ],
+      }),
+    ).toThrow(/קופות גמל להשקעה לא תקינות/)
+  })
+
+  it('sums investment provident fund balances and fixed monthly deposits', () => {
+    const fundWithDeposit: InvestmentProvidentFund = {
+      ...investmentProvidentFund,
+      id: 'investment-provident-fund-2',
+      balanceAgorot: 100_000,
+      monthlyDepositAgorot: 12_345,
+    }
+
+    expect(
+      getInvestmentProvidentFundSummary([investmentProvidentFund, fundWithDeposit]),
+    ).toEqual({
+      balanceAgorot: 445_678,
+      monthlyDepositAgorot: 12_345,
+    })
   })
 
   it('uses the existing 90-day and 180-day freshness thresholds', () => {

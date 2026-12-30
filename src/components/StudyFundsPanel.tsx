@@ -2,6 +2,7 @@ import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type {
   PensionProductRecord,
   PensionProductSubmission,
+  InvestmentProvidentFund,
   ProvidentFund,
   StudyFund,
 } from '../types'
@@ -9,6 +10,7 @@ import {
   formatDate,
   formatDateWithYear,
   formatMoney,
+  getInvestmentProvidentFundSummary,
   getStudyFundBalanceSummary,
   getUpdateFreshnessColor,
   getUpdateFreshnessLabel,
@@ -20,6 +22,7 @@ import PensionProductModal from './PensionProductModal'
 interface StudyFundsPanelProps {
   funds: StudyFund[]
   providentFunds: ProvidentFund[]
+  investmentProvidentFunds: InvestmentProvidentFund[]
   onSave: (submission: PensionProductSubmission) => void
   onDelete: (product: PensionProductRecord) => void
 }
@@ -53,6 +56,7 @@ function groupByAccountHolder<T extends { accountHolder: string; balanceAgorot: 
 export default function StudyFundsPanel({
   funds,
   providentFunds,
+  investmentProvidentFunds,
   onSave,
   onDelete,
 }: StudyFundsPanelProps) {
@@ -61,29 +65,47 @@ export default function StudyFundsPanel({
   const [deletingProduct, setDeletingProduct] = useState<PensionProductRecord | null>(null)
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set())
   const [expandedProvidentGroups, setExpandedProvidentGroups] = useState<Set<string>>(() => new Set())
+  const [expandedInvestmentProvidentGroups, setExpandedInvestmentProvidentGroups] =
+    useState<Set<string>>(() => new Set())
   const studyFundsTableRef = useRef<HTMLDivElement>(null)
   const providentFundsTableRef = useRef<HTMLDivElement>(null)
+  const investmentProvidentFundsTableRef = useRef<HTMLDivElement>(null)
   const fundGroups = useMemo(() => groupByAccountHolder(funds), [funds])
   const providentFundGroups = useMemo(
     () => groupByAccountHolder(providentFunds),
     [providentFunds],
+  )
+  const investmentProvidentFundGroups = useMemo(
+    () => groupByAccountHolder(investmentProvidentFunds),
+    [investmentProvidentFunds],
+  )
+  const investmentProvidentFundSummary = useMemo(
+    () => getInvestmentProvidentFundSummary(investmentProvidentFunds),
+    [investmentProvidentFunds],
   )
   const allGroupsExpanded =
     fundGroups.length > 0 && fundGroups.every((group) => expandedGroups.has(group.key))
   const allProvidentGroupsExpanded =
     providentFundGroups.length > 0 &&
     providentFundGroups.every((group) => expandedProvidentGroups.has(group.key))
+  const allInvestmentProvidentGroupsExpanded =
+    investmentProvidentFundGroups.length > 0 &&
+    investmentProvidentFundGroups.every((group) => expandedInvestmentProvidentGroups.has(group.key))
 
   useLayoutEffect(() => {
     const alignToFirstColumn = () => {
-      for (const table of [studyFundsTableRef.current, providentFundsTableRef.current]) {
+      for (const table of [
+        studyFundsTableRef.current,
+        providentFundsTableRef.current,
+        investmentProvidentFundsTableRef.current,
+      ]) {
         if (table) table.scrollLeft = table.scrollWidth
       }
     }
     alignToFirstColumn()
     window.addEventListener('resize', alignToFirstColumn)
     return () => window.removeEventListener('resize', alignToFirstColumn)
-  }, [funds.length, providentFunds.length])
+  }, [funds.length, providentFunds.length, investmentProvidentFunds.length])
 
   function openCreateForm() {
     setEditingProduct(null)
@@ -118,7 +140,20 @@ export default function StudyFundsPanel({
     })
   }
 
-  const deletingProductName = deletingProduct?.kind === 'studyFund' ? 'קרן השתלמות' : 'קופת גמל'
+  function toggleInvestmentProvidentGroup(groupKey: string) {
+    setExpandedInvestmentProvidentGroups((current) => {
+      const next = new Set(current)
+      if (next.has(groupKey)) next.delete(groupKey)
+      else next.add(groupKey)
+      return next
+    })
+  }
+
+  const deletingProductName = deletingProduct?.kind === 'studyFund'
+    ? 'קרן השתלמות'
+    : deletingProduct?.kind === 'investmentProvidentFund'
+      ? 'קופת גמל להשקעה'
+      : 'קופת גמל'
 
   return (
     <>
@@ -127,7 +162,9 @@ export default function StudyFundsPanel({
           <div>
             <p className="eyebrow">המוצרים הפנסיוניים שלכם</p>
             <h1 id="pension-products-title">מוצרים פנסיוניים</h1>
-            <p>תמונת מצב עדכנית של קרנות ההשתלמות וקופות הגמל.</p>
+            <p>
+              תמונת מצב עדכנית של קרנות ההשתלמות, קופות הגמל וקופות הגמל להשקעה.
+            </p>
           </div>
           <button className="button button-primary" type="button" onClick={openCreateForm}>
             <Icon name="plus" size={17} />
@@ -320,6 +357,118 @@ export default function StudyFundsPanel({
             </>
           )}
         </section>
+
+        <section
+          className="pension-product-section investment-provident-funds-section"
+          aria-labelledby="investment-provident-funds-title"
+        >
+          <div className="pension-product-section-heading">
+            <h2 id="investment-provident-funds-title">קופות גמל להשקעה</h2>
+          </div>
+          {investmentProvidentFunds.length > 0 && (
+            <section
+              className="study-funds-summary"
+              aria-label="סיכום קופות גמל להשקעה"
+            >
+              <div className="study-funds-summary-total">
+                <h3>סך יתרת קופות הגמל להשקעה</h3>
+                <strong>{formatMoney(investmentProvidentFundSummary.balanceAgorot)}</strong>
+              </div>
+              <div className="study-funds-summary-total">
+                <h3>סכום להשקעה</h3>
+                <strong>
+                  {formatMoney(investmentProvidentFundSummary.monthlyDepositAgorot)}
+                </strong>
+              </div>
+            </section>
+          )}
+          {investmentProvidentFunds.length === 0 ? (
+            <div className="study-funds-empty">
+              <strong>עדיין לא הוספתם קופות גמל להשקעה</strong>
+              <p>אפשר להוסיף קופה מהכפתור למעלה.</p>
+            </div>
+          ) : (
+            <>
+              <div className="group-bulk-toggle-row">
+                <button
+                  className="text-button group-bulk-toggle"
+                  type="button"
+                  aria-pressed={allInvestmentProvidentGroupsExpanded}
+                  onClick={() =>
+                    setExpandedInvestmentProvidentGroups(
+                      allInvestmentProvidentGroupsExpanded
+                        ? new Set()
+                        : new Set(investmentProvidentFundGroups.map((group) => group.key)),
+                    )
+                  }
+                >
+                  <Icon name="chevron-down" size={14} />
+                  {allInvestmentProvidentGroupsExpanded
+                    ? 'כיווץ כל קופות הגמל להשקעה'
+                    : 'הרחבת כל קופות הגמל להשקעה'}
+                </button>
+              </div>
+              <div className="study-funds-table-scroll" ref={investmentProvidentFundsTableRef}>
+                <table
+                  className="study-funds-table investment-provident-funds-table"
+                  aria-label="קופות גמל להשקעה"
+                >
+                  <thead>
+                    <tr>
+                      <th scope="col">שם בעל החשבון</th>
+                      <th scope="col">שם הקופה</th>
+                      <th scope="col">מספר הקופה</th>
+                      <th scope="col">גוף מנהל</th>
+                      <th scope="col">סכום</th>
+                      <th scope="col">הפקדה חודשית</th>
+                      <th scope="col">דמי ניהול</th>
+                      <th scope="col">עודכן לאחרונה</th>
+                      <th scope="col"><span className="visually-hidden">פעולות</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {investmentProvidentFundGroups.map((group) => {
+                      const isExpanded = expandedInvestmentProvidentGroups.has(group.key)
+                      return (
+                        <Fragment key={group.key}>
+                          <tr className="study-fund-group-row">
+                            <th colSpan={9} scope="rowgroup">
+                              <button
+                                className="study-fund-group-toggle"
+                                type="button"
+                                aria-expanded={isExpanded}
+                                onClick={() => toggleInvestmentProvidentGroup(group.key)}
+                              >
+                                <Icon name="chevron-down" size={15} />
+                                <span className="study-fund-group-name">{group.accountHolder}</span>
+                                <small>
+                                  {group.funds.length === 1
+                                    ? 'קופה אחת'
+                                    : `${group.funds.length} קופות`}
+                                </small>
+                                <small className="study-fund-group-total">
+                                  סה״כ {formatMoney(group.balanceAgorot)}
+                                </small>
+                              </button>
+                            </th>
+                          </tr>
+                          {isExpanded && group.funds.map((fund) => (
+                            <InvestmentProvidentFundRow
+                              key={fund.id}
+                              fund={fund}
+                              onEdit={() => openEditForm({ kind: 'investmentProvidentFund', fund })}
+                              onDelete={() => setDeletingProduct({ kind: 'investmentProvidentFund', fund })}
+                            />
+                          ))}
+                        </Fragment>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </section>
       </section>
 
       {showForm && (
@@ -443,6 +592,56 @@ function ProvidentFundRow({
       <td><UpdatedDateCell updatedAt={fund.updatedAt} freshnessColor={freshnessColor} freshnessLabel={freshnessLabel} /></td>
       <td className="provident-fund-notes">{fund.notes || '—'}</td>
       <td><ProductActions productType="קופת גמל" productName={fund.name} onEdit={onEdit} onDelete={onDelete} /></td>
+    </tr>
+  )
+}
+
+function InvestmentProvidentFundRow({
+  fund,
+  onEdit,
+  onDelete,
+}: {
+  fund: InvestmentProvidentFund
+  onEdit: () => void
+  onDelete: () => void
+}) {
+  const freshnessColor = getUpdateFreshnessColor(fund.updatedAt)
+  const freshnessLabel = getUpdateFreshnessLabel(freshnessColor)
+  const monthlyDeposit = fund.monthlyDepositAgorot === null
+    ? 'אין הפקדה חודשית קבועה'
+    : formatMoney(fund.monthlyDepositAgorot)
+  const managementFee = fund.managementFeeBasisPoints === null
+    ? '—'
+    : `${(fund.managementFeeBasisPoints / 100).toFixed(2)}%`
+
+  return (
+    <tr>
+      <th scope="row">{fund.accountHolder}</th>
+      <td>
+        <strong className={`study-fund-name freshness-${freshnessColor}`} title={freshnessLabel}>
+          {fund.name}
+        </strong>
+      </td>
+      <td>{fund.fundNumber}</td>
+      <td>{fund.managingBody}</td>
+      <td className="study-fund-balance">{formatMoney(fund.balanceAgorot)}</td>
+      <td>{monthlyDeposit}</td>
+      <td>{managementFee}</td>
+      <td>
+        <UpdatedDateCell
+          updatedAt={fund.updatedAt}
+          freshnessColor={freshnessColor}
+          freshnessLabel={freshnessLabel}
+        />
+      </td>
+      <td>
+        <ProductActions
+          productType="קופת גמל להשקעה"
+          productName={fund.name}
+          onEdit={onEdit}
+          onDelete={onDelete}
+        />
+      </td>
     </tr>
   )
 }

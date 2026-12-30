@@ -24,6 +24,7 @@ interface ProductForm {
   managementFee: string
   eligibilityDate: string
   notes: string
+  monthlyDeposit: string
 }
 
 function parseHundredths(value: string, maximum: number): number | null {
@@ -45,8 +46,15 @@ function initialForm(product: PensionProductRecord | null): ProductForm {
     accountHolder: fund?.accountHolder ?? '',
     balance: fund ? (fund.balanceAgorot / 100).toFixed(2) : '',
     managementFee: typeof managementFee === 'number' ? (managementFee / 100).toFixed(2) : '',
-    eligibilityDate: fund?.eligibilityDate ?? '',
+    eligibilityDate:
+      product && product.kind !== 'investmentProvidentFund'
+        ? product.fund.eligibilityDate ?? ''
+        : '',
     notes: product?.kind === 'providentFund' ? product.fund.notes : '',
+    monthlyDeposit:
+      product?.kind === 'investmentProvidentFund' && product.fund.monthlyDepositAgorot !== null
+        ? (product.fund.monthlyDepositAgorot / 100).toFixed(2)
+        : '',
   }
 }
 
@@ -64,7 +72,13 @@ export default function PensionProductModal({
   )
   const [error, setError] = useState<string | null>(null)
   const isStudyFund = kind === 'studyFund'
-  const productName = isStudyFund ? 'קרן השתלמות' : 'קופת גמל'
+  const isProvidentFund = kind === 'providentFund'
+  const isInvestmentProvidentFund = kind === 'investmentProvidentFund'
+  const productName = isStudyFund
+    ? 'קרן השתלמות'
+    : isInvestmentProvidentFund
+      ? 'קופת גמל להשקעה'
+      : 'קופת גמל'
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -118,19 +132,46 @@ export default function PensionProductModal({
       return
     }
 
+    if (isProvidentFund) {
+      if (managementFeeInput && managementFeeBasisPoints === null) {
+        setError('דמי הניהול צריכים להיות בין 0% ל־100%, עד שתי ספרות אחרי הנקודה.')
+        return
+      }
+
+      onSave({
+        kind: 'providentFund',
+        existingFund: product?.kind === 'providentFund' ? product.fund : null,
+        values: {
+          ...commonValues,
+          managementFeeBasisPoints,
+          eligibilityDate: form.eligibilityDate || null,
+          notes: form.notes.trim(),
+        },
+      })
+      return
+    }
+
     if (managementFeeInput && managementFeeBasisPoints === null) {
       setError('דמי הניהול צריכים להיות בין 0% ל־100%, עד שתי ספרות אחרי הנקודה.')
       return
     }
+    const monthlyDepositInput = form.monthlyDeposit.trim()
+    const monthlyDepositAgorot = monthlyDepositInput
+      ? parseHundredths(monthlyDepositInput, Number.MAX_SAFE_INTEGER / 100)
+      : null
+    if (monthlyDepositInput && monthlyDepositAgorot === null) {
+      setError('יש להזין הפקדה חודשית תקינה בשקלים, עד שתי ספרות אחרי הנקודה.')
+      return
+    }
 
     onSave({
-      kind: 'providentFund',
-      existingFund: product?.kind === 'providentFund' ? product.fund : null,
+      kind: 'investmentProvidentFund',
+      existingFund:
+        product?.kind === 'investmentProvidentFund' ? product.fund : null,
       values: {
         ...commonValues,
+        monthlyDepositAgorot,
         managementFeeBasisPoints,
-        eligibilityDate: form.eligibilityDate || null,
-        notes: form.notes.trim(),
       },
     })
   }
@@ -168,6 +209,7 @@ export default function PensionProductModal({
             >
               <option value="studyFund">קרן השתלמות</option>
               <option value="providentFund">קופת גמל</option>
+              <option value="investmentProvidentFund">קופת גמל להשקעה</option>
             </select>
           </label>
           <label className="form-field">
@@ -226,15 +268,17 @@ export default function PensionProductModal({
               onChange={(event) => setForm((current) => ({ ...current, managementFee: event.target.value }))}
             />
           </label>
-          <label className="form-field">
-            <span>מועד זכאות {isStudyFund && <b>*</b>}</span>
-            <input
-              required={isStudyFund}
-              type="date"
-              value={form.eligibilityDate}
-              onChange={(event) => setForm((current) => ({ ...current, eligibilityDate: event.target.value }))}
-            />
-          </label>
+          {!isInvestmentProvidentFund && (
+            <label className="form-field">
+              <span>מועד זכאות {isStudyFund && <b>*</b>}</span>
+              <input
+                required={isStudyFund}
+                type="date"
+                value={form.eligibilityDate}
+                onChange={(event) => setForm((current) => ({ ...current, eligibilityDate: event.target.value }))}
+              />
+            </label>
+          )}
           {isStudyFund ? (
             <label className="checkbox-field study-fund-active-field">
               <input
@@ -248,13 +292,25 @@ export default function PensionProductModal({
                 <small>לכל בעל חשבון יכולה להיות קרן פעילה אחת לכל היותר.</small>
               </span>
             </label>
-          ) : (
+          ) : isProvidentFund ? (
             <label className="form-field pension-product-notes">
               <span>טקסט חופשי</span>
               <textarea
                 rows={3}
                 value={form.notes}
                 onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))}
+              />
+            </label>
+          ) : (
+            <label className="form-field">
+              <span>הפקדה חודשית (₪)</span>
+              <input
+                inputMode="decimal"
+                type="text"
+                value={form.monthlyDeposit}
+                onChange={(event) =>
+                  setForm((current) => ({ ...current, monthlyDeposit: event.target.value }))
+                }
               />
             </label>
           )}

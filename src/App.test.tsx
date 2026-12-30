@@ -200,6 +200,77 @@ describe('app user flows', () => {
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').providentFunds).toEqual([])
   })
 
+  it('creates, edits, and deletes an investment provident fund with an optional monthly deposit', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'מוצרים פנסיוניים' }))
+    await user.click(screen.getByRole('button', { name: 'הוספת מוצר פנסיוני' }))
+    const dialog = screen.getByRole('dialog', { name: 'הוספת קרן השתלמות' })
+    await user.selectOptions(
+      within(dialog).getByLabelText('סוג מוצר'),
+      'investmentProvidentFund',
+    )
+    await user.type(within(dialog).getByLabelText(/^שם הקופה/), 'קופת השקעה בדיקה')
+    await user.type(within(dialog).getByLabelText(/^מספר הקופה/), '000456')
+    await user.type(within(dialog).getByLabelText(/^הגוף המנהל/), 'גוף מנהל')
+    await user.type(within(dialog).getByLabelText(/^שם בעל החשבון/), 'בעל החשבון')
+    await user.type(within(dialog).getByLabelText(/^סכום/), '3456.78')
+    await user.click(
+      within(dialog).getByRole('button', { name: 'שמירת קופת גמל להשקעה' }),
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: 'הרחבת כל קופות הגמל להשקעה' }),
+    )
+    const row = screen.getByRole('row', { name: /קופת השקעה בדיקה/ })
+    expect(within(row).getByText('אין הפקדה חודשית קבועה')).toBeInTheDocument()
+    expect(within(row).getByRole('button', { name: 'עריכת קופת גמל להשקעה קופת השקעה בדיקה' }))
+      .toBeInTheDocument()
+    const summary = screen.getByRole('region', { name: 'סיכום קופות גמל להשקעה' })
+    expect(within(summary).getByText(/3,456\.78/)).toBeInTheDocument()
+    expect(within(summary).getByText('סכום להשקעה')).toBeInTheDocument()
+    const savedFund = JSON.parse(
+      localStorage.getItem(STORAGE_KEY) ?? '{}',
+    ).investmentProvidentFunds[0]
+    expect(savedFund).toMatchObject({
+      fundNumber: '000456',
+      balanceAgorot: 345_678,
+      monthlyDepositAgorot: null,
+      managementFeeBasisPoints: null,
+      updatedAt: '2026-05-15',
+    })
+
+    await user.click(
+      screen.getByRole('button', { name: 'עריכת קופת גמל להשקעה קופת השקעה בדיקה' }),
+    )
+    const editDialog = screen.getByRole('dialog', { name: 'עריכת קופת גמל להשקעה' })
+    await user.type(within(editDialog).getByLabelText(/^הפקדה חודשית/), '500')
+    await user.click(
+      within(editDialog).getByRole('button', { name: 'שמירת קופת גמל להשקעה' }),
+    )
+    expect(
+      JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').investmentProvidentFunds[0],
+    ).toMatchObject({ monthlyDepositAgorot: 50_000 })
+    expect(within(summary).getByText(/500/)).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('row', { name: /קופת השקעה בדיקה/ })).getByText(/500/),
+    ).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', { name: 'מחיקת קופת גמל להשקעה קופת השקעה בדיקה' }),
+    )
+    const confirmation = screen.getByRole('alertdialog', {
+      name: 'מחיקת קופת גמל להשקעה',
+    })
+    await user.click(
+      within(confirmation).getByRole('button', { name: 'מחיקת קופת גמל להשקעה' }),
+    )
+    expect(
+      JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').investmentProvidentFunds,
+    ).toEqual([])
+  })
+
   it('allows one active fund per account holder and changes it from the edit form', async () => {
     const user = userEvent.setup()
     const secondFund: StudyFund = {

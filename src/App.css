@@ -890,6 +890,10 @@ p {
   min-width: 1360px;
 }
 
+.investment-provident-funds-table {
+  min-width: 1200px;
+}
+
 .provident-fund-notes {
   max-width: 260px;
   overflow-wrap: anywhere;

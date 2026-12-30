@@ -53,6 +53,19 @@ const backupData = {
       notes: 'הערה מהגיבוי',
     },
   ],
+  investmentProvidentFunds: [
+    {
+      id: 'imported-investment-provident-fund',
+      name: 'קופת גמל להשקעה מהגיבוי',
+      fundNumber: '000987',
+      managingBody: 'גוף מנהל',
+      accountHolder: 'בעל החשבון',
+      balanceAgorot: 234_567,
+      monthlyDepositAgorot: null,
+      managementFeeBasisPoints: 25,
+      updatedAt: '2026-01-01',
+    },
+  ],
 }
 
 test.beforeEach(async ({ page }) => {
@@ -183,5 +196,39 @@ test('adds a provident fund with optional details from the shared form', async (
     managementFeeBasisPoints: null,
     eligibilityDate: null,
     notes: 'הערה חופשית',
+  })
+})
+
+test('adds an investment provident fund with no fixed monthly deposit', async ({ page }) => {
+  await page.getByRole('button', { name: 'מוצרים פנסיוניים' }).click()
+  await page.getByRole('button', { name: 'הוספת מוצר פנסיוני' }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'הוספת קרן השתלמות' })
+  await dialog.getByLabel('סוג מוצר').selectOption('investmentProvidentFund')
+  const investmentDialog = page.getByRole('dialog', { name: 'הוספת קופת גמל להשקעה' })
+  await investmentDialog.getByLabel(/^שם הקופה/).fill('קופת השקעה Playwright')
+  await investmentDialog.getByLabel(/^מספר הקופה/).fill('000654')
+  await investmentDialog.getByLabel(/^הגוף המנהל/).fill('גוף בדיקה')
+  await investmentDialog.getByLabel(/^שם בעל החשבון/).fill('בעל בדיקה')
+  await investmentDialog.getByLabel(/^סכום/).fill('2345.67')
+  await investmentDialog.getByRole('button', { name: 'שמירת קופת גמל להשקעה' }).click()
+
+  await page.getByRole('button', { name: 'הרחבת כל קופות הגמל להשקעה' }).click()
+  const summary = page.getByRole('region', { name: 'סיכום קופות גמל להשקעה' })
+  await expect(summary).toContainText('סכום להשקעה')
+  await expect(summary).toContainText(/2,345\.67/)
+  const row = page.getByRole('row', { name: /קופת השקעה Playwright/ })
+  await expect(row).toContainText('אין הפקדה חודשית קבועה')
+  await expect(
+    row.getByRole('button', { name: 'עריכת קופת גמל להשקעה קופת השקעה Playwright' }),
+  ).toBeVisible()
+  const savedFunds = await page.evaluate(() => {
+    const data = localStorage.getItem('bayit-budget-data-v1')
+    return data ? JSON.parse(data).investmentProvidentFunds : []
+  })
+  expect(savedFunds[0]).toMatchObject({
+    name: 'קופת השקעה Playwright',
+    monthlyDepositAgorot: null,
+    managementFeeBasisPoints: null,
   })
 })

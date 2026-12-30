@@ -31,6 +31,8 @@ import {
 import type {
   AppData,
   DisplayTransaction,
+  InvestmentProvidentFund,
+  InvestmentProvidentFundInput,
   PensionProductRecord,
   PensionProductSubmission,
   ProvidentFund,
@@ -278,11 +280,31 @@ function App() {
     announce(existingFund ? 'פרטי קופת הגמל עודכנו.' : 'קופת הגמל נוספה.')
   }
 
+  function saveInvestmentProvidentFund(
+    values: InvestmentProvidentFundInput,
+    existingFund: InvestmentProvidentFund | null,
+  ) {
+    const fund: InvestmentProvidentFund = {
+      ...values,
+      id: existingFund?.id ?? makeId(),
+      updatedAt: localDateString(new Date()),
+    }
+    updateData((current) => ({
+      ...current,
+      investmentProvidentFunds: existingFund
+        ? current.investmentProvidentFunds.map((entry) => entry.id === existingFund.id ? fund : entry)
+        : [fund, ...current.investmentProvidentFunds],
+    }))
+    announce(existingFund ? 'פרטי קופת הגמל להשקעה עודכנו.' : 'קופת הגמל להשקעה נוספה.')
+  }
+
   function savePensionProduct(submission: PensionProductSubmission) {
     if (submission.kind === 'studyFund') {
       saveStudyFund(submission.values, submission.existingFund)
-    } else {
+    } else if (submission.kind === 'providentFund') {
       saveProvidentFund(submission.values, submission.existingFund)
+    } else {
+      saveInvestmentProvidentFund(submission.values, submission.existingFund)
     }
   }
 
@@ -302,9 +324,18 @@ function App() {
     announce('קופת הגמל נמחקה.')
   }
 
+  function deleteInvestmentProvidentFund(fund: InvestmentProvidentFund) {
+    updateData((current) => ({
+      ...current,
+      investmentProvidentFunds: current.investmentProvidentFunds.filter((entry) => entry.id !== fund.id),
+    }))
+    announce('קופת הגמל להשקעה נמחקה.')
+  }
+
   function deletePensionProduct(product: PensionProductRecord) {
     if (product.kind === 'studyFund') deleteStudyFund(product.fund)
-    else deleteProvidentFund(product.fund)
+    else if (product.kind === 'providentFund') deleteProvidentFund(product.fund)
+    else deleteInvestmentProvidentFund(product.fund)
   }
 
   function deleteTransaction(transaction: DisplayTransaction) {
@@ -634,6 +665,7 @@ function App() {
           <StudyFundsPanel
             funds={data.studyFunds}
             providentFunds={data.providentFunds}
+            investmentProvidentFunds={data.investmentProvidentFunds}
             onSave={savePensionProduct}
             onDelete={deletePensionProduct}
           />
